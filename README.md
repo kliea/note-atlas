@@ -77,6 +77,8 @@ cp .env.example .env
 | `OPENALEX_API_KEY` | _(blank)_ | Optional free key; raises OpenAlex's daily budget from $0.10 to $1. A paper cost about $0.001 in testing, so the keyless budget covers dozens a day |
 | `S2_API_KEY` | _(blank)_ | Optional Semantic Scholar key of your own, for influence signals when ranking Parent Papers |
 | `CROSSREF_MAILTO` | _(blank)_ | Optional email for Crossref's faster "polite" pool; blank by default because it identifies you |
+| `REVIEW_MODEL` | `gemma4:12b-it-q4_K_M` | Review workspace reviewer. Use a GGUF tag: Ollama's Mac MLX builds (plain `gemma4:12b`, `qwen3.5:9b`) refuse JSON schemas |
+| `REVIEW_OBSERVER_MODEL` | `qwen3:4b` | Small model whose next-word ranks feed Review's AI-writing estimate, and that picks the keyphrases sent to OpenAlex |
 
 ## Offline run
 

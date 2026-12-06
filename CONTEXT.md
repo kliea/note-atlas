@@ -77,3 +77,29 @@ The graph of Papers and Leads connected by parent relationships.
 
 **Library**:
 The Research Track's browsable collection of Papers.
+
+### Review
+
+**Review**:
+The workspace where the user checks their own draft before submitting it: similarity, an AI-writing estimate, target venues, and a reviewer's assessment.
+_Avoid_: checker, plagiarism tool, referee mode
+
+**Manuscript**:
+The user's own draft under review. A Manuscript is never a Paper: a Paper is someone else's published work in the Library.
+_Avoid_: paper, draft paper, submission
+
+**Review Report**:
+One run's findings on a Manuscript: similarity, AI-writing estimate, venues, and assessment. A re-run writes a new Review Report and keeps the old ones.
+_Avoid_: score, result
+
+**Venue**:
+A journal or proceedings series a Manuscript could be submitted to, identified by ISSN. Atlas shows only Venues on the imported SCImago (Scopus-based) list, with the quartile in the subject category that fits the Manuscript.
+_Avoid_: publisher, outlet
+
+**Similarity**:
+The share of a Manuscript's words that match a Paper in the Library or an OpenAlex abstract, word for word (at least 8 words) or as a close paraphrase. Quotations and the reference list are not counted.
+_Avoid_: plagiarism score
+
+**AI-writing estimate**:
+A percentage from how predictable the Manuscript's wording is to a small local model. An estimate, never evidence of misconduct.
+_Avoid_: AI detection, AI score

@@ -131,7 +131,7 @@ def _load_sqlite_vec(conn: sqlite3.Connection) -> None:
 
 
 def migrate(conn: sqlite3.Connection | None = None) -> None:
-    """Apply pending schema versions (1 notes, 2 chunks, 3 space, 4 extract_status, 5 point context, 6 research track, 7 scholarly resolution, 8 Siblings and Ancestors, 9 notes sent from a Paper, 10 Research Track Ask index, 11 Semantic Scholar ids, 12 Files pipeline, 13 Boards, 14 framework summary and figures)."""
+    """Apply pending schema versions (1 notes, 2 chunks, 3 space, 4 extract_status, 5 point context, 6 research track, 7 scholarly resolution, 8 Siblings and Ancestors, 9 notes sent from a Paper, 10 Research Track Ask index, 11 Semantic Scholar ids, 12 Files pipeline, 13 Boards, 14 framework summary and figures, 15 Review workspace)."""
     owns_connection = conn is None
     if conn is None:
         conn = get_connection()
@@ -190,6 +190,9 @@ def migrate(conn: sqlite3.Connection | None = None) -> None:
         if 14 not in applied:
             _migrate_v14(conn)
             conn.execute("INSERT INTO schema_migrations (version) VALUES (14)")
+        if 15 not in applied:
+            _migrate_v15(conn)
+            conn.execute("INSERT INTO schema_migrations (version) VALUES (15)")
         conn.commit()
     finally:
         if owns_connection:
@@ -197,7 +200,7 @@ def migrate(conn: sqlite3.Connection | None = None) -> None:
 
 
 def migrate_down(target_version: int, conn: sqlite3.Connection | None = None) -> None:
-    """Roll schema back to target_version. v14 drops the framework summary and figure captions; v13 drops Boards; v12 drops the Files pipeline tables; v11 drops Semantic Scholar ids; v10 drops the Research Ask index; v9 drops note → Paper links; v8 drops Siblings and Ancestors; v7 drops scholarly resolution; v6 drops the research track; v5 drops point context; v4 drops extract_status; v3 drops space."""
+    """Roll schema back to target_version. v15 drops the Review workspace; v14 drops the framework summary and figure captions; v13 drops Boards; v12 drops the Files pipeline tables; v11 drops Semantic Scholar ids; v10 drops the Research Ask index; v9 drops note → Paper links; v8 drops Siblings and Ancestors; v7 drops scholarly resolution; v6 drops the research track; v5 drops point context; v4 drops extract_status; v3 drops space."""
     if target_version < 2:
         raise ValueError("cannot roll back below schema version 2 (chunks + sqlite-vec)")
     owns_connection = conn is None
@@ -210,6 +213,9 @@ def migrate_down(target_version: int, conn: sqlite3.Connection | None = None) ->
             raise ValueError(
                 f"target version {target_version} is ahead of applied {current}"
             )
+        if 15 in applied and target_version < 15:
+            _downgrade_v15(conn)
+            conn.execute("DELETE FROM schema_migrations WHERE version = 15")
         if 14 in applied and target_version < 14:
             _downgrade_v14(conn)
             conn.execute("DELETE FROM schema_migrations WHERE version = 14")
@@ -714,6 +720,69 @@ def _downgrade_v14(conn: sqlite3.Connection) -> None:
     for column in _FRAMEWORK_COLUMNS:
         if column in existing:
             conn.execute(f"ALTER TABLE studies DROP COLUMN {column}")
+
+
+# Review workspace: the user's own Manuscripts, one job per run, and the Review Reports it writes.
+# sjr_venues holds an imported SCImago (Scopus-based) journal list, one row per ISSN.
+_REVIEW_STATEMENTS = (
+    """
+    CREATE TABLE IF NOT EXISTS manuscripts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL,
+        filename TEXT NOT NULL,
+        kind TEXT NOT NULL CHECK (kind IN ('pdf', 'docx')),
+        created_at TEXT NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS review_jobs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        manuscript_id INTEGER NOT NULL REFERENCES manuscripts(id) ON DELETE CASCADE,
+        step TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('queued', 'running', 'failed', 'done')),
+        error TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS review_jobs_manuscript ON review_jobs (manuscript_id)",
+    """
+    CREATE TABLE IF NOT EXISTS review_reports (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        manuscript_id INTEGER NOT NULL REFERENCES manuscripts(id) ON DELETE CASCADE,
+        job_id INTEGER NOT NULL REFERENCES review_jobs(id) ON DELETE CASCADE,
+        created_at TEXT NOT NULL,
+        models_json TEXT NOT NULL DEFAULT '{}',
+        ai_json TEXT,
+        similarity_json TEXT,
+        venues_json TEXT,
+        assessment_json TEXT
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS review_reports_manuscript ON review_reports (manuscript_id)",
+    """
+    CREATE TABLE IF NOT EXISTS sjr_venues (
+        issn TEXT PRIMARY KEY,
+        sourceid TEXT NOT NULL,
+        title TEXT NOT NULL,
+        type TEXT,
+        sjr REAL,
+        best_quartile TEXT,
+        categories_json TEXT NOT NULL DEFAULT '[]',
+        year INTEGER
+    )
+    """,
+)
+
+
+def _migrate_v15(conn: sqlite3.Connection) -> None:
+    for statement in _REVIEW_STATEMENTS:
+        conn.execute(statement)
+
+
+def _downgrade_v15(conn: sqlite3.Connection) -> None:
+    for table in ("review_reports", "review_jobs", "manuscripts", "sjr_venues"):
+        conn.execute(f"DROP TABLE IF EXISTS {table}")
 
 
 def _downgrade_v13(conn: sqlite3.Connection) -> None:

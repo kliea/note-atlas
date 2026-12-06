@@ -21,7 +21,7 @@ from app.config import ollama_host, ollama_model
 _PING_TIMEOUT_SECONDS = 3.0
 _GENERATE_TIMEOUT_SECONDS = 180.0
 # Context windows come in a few sizes so Ollama doesn't reload the model for every prompt.
-_CONTEXT_BUCKETS = (4096, 8192, 16384, 32768)
+_CONTEXT_BUCKETS = (4096, 8192, 16384, 32768, 65536)
 _REPLY_RESERVE_TOKENS = 1024
 _CHARS_PER_TOKEN = 3  # conservative, so the estimate errs toward a larger window
 
@@ -135,7 +135,12 @@ def _priority_slot(priority: Priority) -> Iterator[None]:
 
 
 def _base_payload(
-    messages: list[dict[str, str]], *, stream: bool, temperature: float | None, model: str | None = None
+    messages: list[dict[str, str]],
+    *,
+    stream: bool,
+    temperature: float | None,
+    model: str | None = None,
+    think: bool = False,
 ) -> dict[str, Any]:
     options: dict[str, Any] = {"num_ctx": context_size(messages)}
     if temperature is not None:
@@ -144,8 +149,9 @@ def _base_payload(
         "model": model or ollama_model(),
         "messages": messages,
         "stream": stream,
-        # qwen3 (and similar) otherwise spend minutes in a hidden reasoning trace
-        "think": False,
+        # Off by default: qwen3 (and similar) otherwise spend minutes in a hidden reasoning trace.
+        # Review turns it on; Ollama returns the trace apart from the (schema-shaped) content.
+        "think": think,
         "options": options,
         # Ollama silently drops the start of a prompt that overflows the context;
         # these make it fail loudly instead (HTTP 400).
@@ -163,14 +169,16 @@ def chat(
     priority: Priority = "board",
     timeout: float = _GENERATE_TIMEOUT_SECONDS,
     model: str | None = None,
+    think: bool = False,
 ) -> str:
     """Send a chat completion to Ollama. All generation goes through here.
 
     `model` overrides OLLAMA_MODEL for this call only (the Files pipeline uses phi3).
+    `think` lets a reasoning model think before answering (Review's reviewer call).
     """
     host = ollama_host()
     model = model or ollama_model()
-    payload = _base_payload(messages, stream=False, temperature=temperature, model=model)
+    payload = _base_payload(messages, stream=False, temperature=temperature, model=model, think=think)
     if schema is not None:
         # Constrains output to this JSON schema.
         payload["format"] = schema
@@ -287,6 +295,60 @@ def embed(
     if not isinstance(embeddings, list) or len(embeddings) != len(texts):
         raise LlmError("unexpected embedding response")
     return [[float(x) for x in vector] for vector in embeddings]
+
+
+class TokenChoice(BaseModel):
+    token: str
+    logprob: float
+
+
+def next_token_choices(
+    prompt: str,
+    *,
+    model: str,
+    top_k: int = 20,
+    num_ctx: int = 4096,
+    timeout: float = _GENERATE_TIMEOUT_SECONDS,
+) -> list[TokenChoice]:
+    """The model's top_k candidates for the token that follows `prompt` (raw, no chat template).
+
+    Review's AI-writing estimate reads where the Manuscript's actual next token ranks among these.
+    """
+    body = json.dumps(
+        {
+            "model": model,
+            "prompt": prompt,
+            "raw": True,
+            "stream": False,
+            "think": False,
+            "logprobs": True,
+            "top_logprobs": top_k,
+            "options": {"num_predict": 1, "temperature": 0, "num_ctx": num_ctx},
+        }
+    ).encode("utf-8")
+    request = urllib.request.Request(
+        f"{ollama_host()}/api/generate",
+        data=body,
+        method="POST",
+        headers={"Content-Type": "application/json"},
+    )
+    try:
+        with _priority_slot("research"), urllib.request.urlopen(request, timeout=timeout) as response:
+            raw = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        raise LlmError(_http_error(model, exc.code)) from exc
+    except urllib.error.URLError as exc:
+        raise LlmError(str(getattr(exc, "reason", exc))) from exc
+    except TimeoutError as exc:
+        raise LlmError("timeout") from exc
+    steps = raw.get("logprobs") or []
+    if not steps:
+        # The model's top pick was a stop token, so nothing was generated: no candidates to rank.
+        return []
+    return [
+        TokenChoice(token=str(item.get("token", "")), logprob=float(item.get("logprob", 0.0)))
+        for item in steps[0].get("top_logprobs") or []
+    ]
 
 
 class OllamaModel(BaseModel):

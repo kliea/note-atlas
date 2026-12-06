@@ -14,15 +14,21 @@ import { BoardSwitcher } from "./components/BoardSwitcher";
 import { BoardView } from "./components/BoardView";
 import { ResearchView, type ResearchTarget } from "./components/research/ResearchView";
 import { FilesView } from "./files/FilesView";
+import { ReviewView } from "./review/ReviewView";
 import { FlowField } from "./components/FlowField";
 import { StatusPills } from "./components/StatusPills";
 import { ThemeToggle } from "./components/ThemeToggle";
 import { useTheme } from "./hooks/useTheme";
 import type { Board, PillState } from "./types";
 
-type Workspace = "board" | "research" | "files";
+type Workspace = "board" | "research" | "files" | "review";
 
-const WORKSPACE_LABELS: Record<Workspace, string> = { board: "Canvas", research: "Research", files: "Files" };
+const WORKSPACE_LABELS: Record<Workspace, string> = {
+  board: "Canvas",
+  research: "Research",
+  files: "Files",
+  review: "Review",
+};
 
 // ?board=<slug> names the Board; without it, open the one used last.
 function pickBoard(boards: Board[]): Board | null {
@@ -41,7 +47,7 @@ function writeBoardSlug(board: Board): void {
 
 function readWorkspace(): Workspace {
   const view = new URLSearchParams(window.location.search).get("view");
-  return view === "research" || view === "files" ? view : "board";
+  return view === "research" || view === "files" || view === "review" ? view : "board";
 }
 
 export default function App() {
@@ -180,7 +186,7 @@ export default function App() {
             />
           ) : null}
           <div className="workspace-tabs" role="tablist" aria-label="Workspace">
-            {(["board", "research", "files"] as const).map((name) => (
+            {(["board", "research", "files", "review"] as const).map((name) => (
               <button
                 key={name}
                 type="button"
@@ -197,7 +203,9 @@ export default function App() {
           <StatusPills backend={backend} model={model} modelName={modelName} />
         </div>
       </header>
-      {workspace === "files" ? (
+      {workspace === "review" ? (
+        <ReviewView />
+      ) : workspace === "files" ? (
         <FilesView />
       ) : workspace === "research" ? (
         <ResearchView colorMode={resolved} target={researchTarget} onOpenNote={openNote} />

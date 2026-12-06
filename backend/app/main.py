@@ -12,7 +12,8 @@ from app.config import load_env
 from app.db import init_db
 from app.research_jobs import resolver as research_resolver
 from app.research_jobs import worker as research_worker
-from app.routers import ask, boards, connections, files, health, llm, notes, points, research, search
+from app.review.jobs import worker as review_worker
+from app.routers import ask, boards, connections, files, health, llm, notes, points, research, review, search
 
 load_env()
 
@@ -28,7 +29,9 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     init_db()
     research_worker.start()
     research_resolver.start()
+    review_worker.start()
     yield
+    review_worker.stop()
     research_resolver.stop()
     research_worker.stop()
 
@@ -52,3 +55,4 @@ app.include_router(search.router)
 app.include_router(ask.router)
 app.include_router(research.router)
 app.include_router(files.router)
+app.include_router(review.router)

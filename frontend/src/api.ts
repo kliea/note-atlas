@@ -36,6 +36,7 @@ import type {
   ModelList,
   UploadResult,
 } from "./files/types";
+import type { ManuscriptDetail, ManuscriptSummary, SjrStatus } from "./review/types";
 
 const API_BASE = import.meta.env.VITE_API_BASE ?? "http://127.0.0.1:8888";
 
@@ -637,4 +638,43 @@ export function fetchFilesSettings(): Promise<FilesSettings> {
 
 export function fetchFilesModels(): Promise<ModelList> {
   return requestJson<ModelList>("/files/models");
+}
+
+// --- Review workspace -------------------------------------------------------------
+
+export function fetchManuscripts(): Promise<ManuscriptSummary[]> {
+  return requestJson<ManuscriptSummary[]>("/review/manuscripts");
+}
+
+export function fetchManuscript(id: number): Promise<ManuscriptDetail> {
+  return requestJson<ManuscriptDetail>(`/review/manuscripts/${id}`);
+}
+
+export function uploadManuscript(file: File): Promise<ManuscriptSummary> {
+  const body = new FormData();
+  body.append("file", file);
+  return requestJson<ManuscriptSummary>("/review/manuscripts", { method: "POST", body });
+}
+
+export function runReview(id: number): Promise<ManuscriptDetail> {
+  return requestJson<ManuscriptDetail>(`/review/manuscripts/${id}/run`, { method: "POST" });
+}
+
+export function retryReview(id: number): Promise<ManuscriptDetail> {
+  return requestJson<ManuscriptDetail>(`/review/manuscripts/${id}/retry`, { method: "POST" });
+}
+
+export async function deleteManuscript(id: number): Promise<void> {
+  const response = await fetch(`${API_BASE}/review/manuscripts/${id}`, { method: "DELETE" });
+  if (!response.ok) throw new Error(`delete failed: ${response.status}`);
+}
+
+export function fetchSjrStatus(): Promise<SjrStatus> {
+  return requestJson<SjrStatus>("/review/sjr");
+}
+
+export function importSjr(file: File): Promise<SjrStatus> {
+  const body = new FormData();
+  body.append("file", file);
+  return requestJson<SjrStatus>("/review/sjr", { method: "POST", body });
 }

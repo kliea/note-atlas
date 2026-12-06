@@ -40,6 +40,10 @@ _DEFAULTS: dict[str, str] = {
     "FILES_HYBRID": "0",
     "FILES_MEMORY_TURNS": "0",
     "FILES_MODEL_PICKER": "1",
+    # Review workspace: the reviewer (GGUF build: Ollama's Mac MLX builds refuse JSON schemas)
+    # and the small observer model whose token ranks feed the AI-writing estimate.
+    "REVIEW_MODEL": "gemma4:12b-it-q4_K_M",
+    "REVIEW_OBSERVER_MODEL": "qwen3:4b",
 }
 
 # Repo root is two levels above this file: note-atlas/backend/app/config.py
@@ -120,3 +124,13 @@ def crossref_mailto() -> str:
     """Optional; opts into Crossref's polite pool. Blank by default because it identifies the user."""
     load_env()
     return os.environ["CROSSREF_MAILTO"].strip()
+
+
+def review_model() -> str:
+    load_env()
+    return os.environ["REVIEW_MODEL"]
+
+
+def review_observer_model() -> str:
+    load_env()
+    return os.environ["REVIEW_OBSERVER_MODEL"]
