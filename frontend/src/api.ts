@@ -19,6 +19,7 @@ import type {
   Point,
   PointPatch,
   Claim,
+  PaperDeletionImpact,
   ParentMark,
   StudyDetail,
   StudySummary,
@@ -390,6 +391,24 @@ export function fetchStudies(state: StudyFilter, q: string): Promise<StudySummar
 
 export function fetchStudy(id: number): Promise<StudyDetail> {
   return requestJson<StudyDetail>(`/research/studies/${id}`);
+}
+
+export function fetchDeletionImpact(id: number): Promise<PaperDeletionImpact> {
+  return requestJson<PaperDeletionImpact>(`/research/studies/${id}/deletion-impact`);
+}
+
+export async function deletePaper(id: number): Promise<void> {
+  const response = await fetch(`${API_BASE}/research/studies/${id}`, { method: "DELETE" });
+  if (!response.ok) {
+    let detail = `delete paper failed: ${response.status}`;
+    try {
+      const body = (await response.json()) as { detail?: unknown };
+      if (body.detail !== undefined) detail = String(body.detail);
+    } catch {
+      // Keep the status line when the body is not JSON.
+    }
+    throw new Error(detail);
+  }
 }
 
 export function retryStudy(id: number): Promise<StudyDetail> {

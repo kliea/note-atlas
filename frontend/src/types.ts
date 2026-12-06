@@ -261,6 +261,23 @@ export type Claim = {
   sent_board_id: number | null;
 };
 
+export type PaperDeletionImpact = {
+  study_id: number;
+  title: string;
+  contributions: number;
+  limitations: number;
+  reader_limitations: number;
+  board_notes: { board_id: number | null; board_name: string; notes: number }[];
+  strings: number;
+  references: number;
+  orphan_leads: number;
+  cited_by: number;
+  kept_as_lead: boolean;
+  has_pdf: boolean;
+  figures: number;
+  processing: boolean;
+};
+
 export type StudyDetail = StudySummary & {
   abstract: string | null;
   original_filename: string | null;

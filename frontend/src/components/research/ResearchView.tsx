@@ -47,6 +47,7 @@ import { LineageGraph } from "./LineageGraph";
 import { ParentsSection } from "./ParentsSection";
 import { ResearchAskPanel } from "./ResearchAskPanel";
 import { UploadDialog } from "./UploadDialog";
+import { DeletePaperDialog } from "./DeletePaperDialog";
 
 const POLL_MS = 1200;
 const FILTERS: StudyFilter[] = ["paper", "lead", "all"];
@@ -234,6 +235,7 @@ export function ResearchView({ colorMode, target, onOpenNote }: ResearchViewProp
   }, []);
   const [detail, setDetail] = useState<StudyDetail | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -679,6 +681,14 @@ export function ResearchView({ colorMode, target, onOpenNote }: ResearchViewProp
                     {t === "reading" ? "Reading" : t === "file" ? "File" : "Lineage"}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  className="research-link-btn research-delete-paper"
+                  onClick={() => setDeleteOpen(true)}
+                  title="Delete this Paper and what was made from it"
+                >
+                  Delete paper
+                </button>
               </div>
             )}
             {detail.state === "paper" && tab === "file" ? (
@@ -819,6 +829,29 @@ export function ResearchView({ colorMode, target, onOpenNote }: ResearchViewProp
       </section>
       </div>
 
+      {deleteOpen && detail !== null && (
+        <DeletePaperDialog
+          studyId={detail.id}
+          onClose={() => setDeleteOpen(false)}
+          onDeleted={(keptAsLead) => {
+            const id = detail.id;
+            setDeleteOpen(false);
+            setAskIds((ids) => {
+              const next = new Set(ids);
+              next.delete(id);
+              return next;
+            });
+            if (keptAsLead) {
+              setTab("reading");
+              void loadDetail();
+            } else {
+              setSelectedId(null);
+              setDetail(null);
+            }
+            void loadStudies();
+          }}
+        />
+      )}
       {uploadOpen && (
         <UploadDialog
           onClose={() => setUploadOpen(false)}

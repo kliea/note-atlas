@@ -391,6 +391,31 @@ class ClaimCreate(BaseModel):
     text: str = Field(min_length=1, max_length=2000)
 
 
+class BoardNoteCount(BaseModel):
+    board_id: int | None
+    board_name: str
+    notes: int
+
+
+class PaperDeletionImpact(BaseModel):
+    """What deleting a Paper takes with it, shown before the user confirms."""
+
+    study_id: int
+    title: str
+    contributions: int
+    limitations: int
+    reader_limitations: int
+    board_notes: list[BoardNoteCount]
+    strings: int
+    references: int
+    orphan_leads: int
+    cited_by: int
+    kept_as_lead: bool
+    has_pdf: bool
+    figures: int
+    processing: bool
+
+
 class ReextractAll(BaseModel):
     queued: int
     busy: int

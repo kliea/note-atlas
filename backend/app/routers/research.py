@@ -25,6 +25,7 @@ from app.models import (
     IdentityDecision,
     LeadDismissal,
     NoteCreate,
+    PaperDeletionImpact,
     ParentMarkUpdate,
     ReextractAll,
     ResearchAskRequest,
@@ -102,6 +103,27 @@ def get_study(study_id: int) -> StudyDetail:
     if study is None:
         raise HTTPException(status_code=404, detail="study not found")
     return study
+
+
+@router.get("/studies/{study_id}/deletion-impact", response_model=PaperDeletionImpact)
+def deletion_impact(study_id: int) -> PaperDeletionImpact:
+    """What deleting this Paper would remove, for the confirmation dialog."""
+    impact = research_store.deletion_impact(study_id)
+    if impact is None:
+        raise HTTPException(status_code=404, detail="paper not found")
+    return impact
+
+
+@router.delete("/studies/{study_id}", status_code=204)
+def delete_paper(study_id: int) -> Response:
+    """Delete a Paper and cascade to its Claims, board notes, index, and files."""
+    impact = research_store.deletion_impact(study_id)
+    if impact is None:
+        raise HTTPException(status_code=404, detail="paper not found")
+    if impact.processing:
+        raise HTTPException(status_code=409, detail="this paper is being processed; try again when it finishes")
+    research_store.delete_paper(study_id)
+    return Response(status_code=204)
 
 
 @router.post("/studies/{study_id}/retry", response_model=StudyDetail)

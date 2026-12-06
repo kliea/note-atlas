@@ -1254,6 +1254,29 @@ html[data-theme="dark"] .board-shortcuts kbd {
   margin: 0 0 0.8rem;
 }
 
+.research-delete-paper {
+  margin-left: auto;
+  color: var(--danger);
+}
+
+.research-delete-impact p {
+  margin: 0 0 0.5rem;
+}
+
+.research-delete-impact ul {
+  margin: 0 0 0.8rem;
+  padding-left: 1.2rem;
+}
+
+.research-delete-impact li {
+  margin: 0.15rem 0;
+}
+
+.research-danger-btn:not(:disabled) {
+  color: var(--err-fg);
+  background: var(--err);
+}
+
 .research-dropzone {
   display: grid;
   gap: 0.4rem;

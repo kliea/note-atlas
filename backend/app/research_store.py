@@ -10,9 +10,11 @@ from pathlib import Path
 from app.db import get_connection, resolve_db_path
 from app.paper_figures import PaperFigure
 from app.models import (
+    BoardNoteCount,
     Claim,
     LeadItem,
     ParentItem,
+    PaperDeletionImpact,
     PossibleMatch,
     ReferenceItem,
     ResearchJob,
@@ -1079,6 +1081,208 @@ def discard_upload(study_id: int) -> None:
         path.with_suffix(suffix).unlink(missing_ok=True)
     for role in ("framework", "results"):
         figure_path(study_id, role).unlink(missing_ok=True)
+
+
+# --- deleting a Paper -------------------------------------------------------------
+
+# Extraction and pipeline state a Paper has and a Lead does not; cleared when a cited Paper
+# goes back to being a Lead. Bibliographic metadata and resolution stay.
+_PAPER_ONLY_COLUMNS = (
+    "pdf_path",
+    "original_filename",
+    "references_status",
+    "research_question",
+    "method",
+    "key_results",
+    "scope",
+    "framework",
+    "framework_figure",
+    "results_figure",
+    "extraction_model",
+    "extraction_parser",
+    "extracted_at",
+    "leads_status",
+    "leads_error",
+    "leads_after",
+    "possible_match_id",
+)
+
+
+def _board_note_ids(conn: sqlite3.Connection, study_id: int) -> list[int]:
+    """Notes on any Board that came from this Paper (sent Claims)."""
+    return [
+        int(r["id"])
+        for r in conn.execute(
+            """
+            SELECT id FROM notes WHERE study_id = ?
+            UNION
+            SELECT sent_note_id FROM claims WHERE study_id = ? AND sent_note_id IS NOT NULL
+            """,
+            (study_id, study_id),
+        )
+    ]
+
+
+def _cited_elsewhere(conn: sqlite3.Connection, study_id: int) -> int:
+    """How many other Studies cite this one or list it among their Siblings and Ancestors."""
+    row = conn.execute(
+        """
+        SELECT COUNT(*) FROM (
+            SELECT from_study_id AS other FROM cites WHERE to_study_id = ? AND from_study_id != ?
+            UNION
+            SELECT paper_id FROM paper_leads WHERE study_id = ? AND paper_id != ?
+        )
+        """,
+        (study_id, study_id, study_id, study_id),
+    ).fetchone()
+    return int(row[0])
+
+
+def _orphan_lead_ids(conn: sqlite3.Connection, study_id: int) -> list[int]:
+    """Leads that only this Paper points at (its References, Siblings, Ancestors)."""
+    rows = conn.execute(
+        """
+        SELECT s.id FROM studies s
+        WHERE s.state = 'lead' AND s.id != :id
+          AND (
+            s.id IN (SELECT to_study_id FROM cites WHERE from_study_id = :id)
+            OR s.id IN (SELECT study_id FROM paper_leads WHERE paper_id = :id)
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM cites c
+            WHERE (c.to_study_id = s.id AND c.from_study_id != :id) OR c.from_study_id = s.id
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM paper_leads l WHERE l.study_id = s.id AND l.paper_id != :id
+          )
+          AND NOT EXISTS (SELECT 1 FROM notes n WHERE n.study_id = s.id)
+        """,
+        {"id": study_id},
+    )
+    return [int(r["id"]) for r in rows]
+
+
+def deletion_impact(study_id: int) -> PaperDeletionImpact | None:
+    """Count what deleting this Paper removes, so the user can confirm knowing it."""
+    conn = get_connection()
+    try:
+        row = conn.execute("SELECT * FROM studies WHERE id = ?", (study_id,)).fetchone()
+        if row is None or row["state"] != "paper":
+            return None
+        claims = conn.execute(
+            """
+            SELECT kind, author, COUNT(*) AS n FROM claims
+            WHERE study_id = ? AND deleted = 0 GROUP BY kind, author
+            """,
+            (study_id,),
+        ).fetchall()
+        count = {(r["kind"], r["author"]): int(r["n"]) for r in claims}
+        note_ids = _board_note_ids(conn, study_id)
+        boards: list[BoardNoteCount] = []
+        strings = 0
+        if note_ids:
+            marks = ",".join("?" * len(note_ids))
+            boards = [
+                BoardNoteCount(board_id=r["board_id"], board_name=r["name"] or "Untitled board", notes=int(r["n"]))
+                for r in conn.execute(
+                    f"""
+                    SELECT n.board_id, b.name, COUNT(*) AS n FROM notes n
+                    LEFT JOIN boards b ON b.id = n.board_id
+                    WHERE n.id IN ({marks}) GROUP BY n.board_id ORDER BY b.name
+                    """,
+                    note_ids,
+                )
+            ]
+            strings = int(
+                conn.execute(
+                    f"SELECT COUNT(*) FROM connections WHERE from_note_id IN ({marks}) OR to_note_id IN ({marks})",
+                    note_ids + note_ids,
+                ).fetchone()[0]
+            )
+        references = int(
+            conn.execute("SELECT COUNT(*) FROM cites WHERE from_study_id = ?", (study_id,)).fetchone()[0]
+        )
+        cited_by = _cited_elsewhere(conn, study_id)
+        processing = (
+            conn.execute(
+                "SELECT 1 FROM research_jobs WHERE study_id = ? AND status = 'running'", (study_id,)
+            ).fetchone()
+            is not None
+        )
+        orphans = len(_orphan_lead_ids(conn, study_id))
+    finally:
+        conn.close()
+    return PaperDeletionImpact(
+        study_id=study_id,
+        title=str(row["title"]),
+        contributions=sum(n for (kind, _), n in count.items() if kind == "contribution"),
+        limitations=sum(n for (kind, _), n in count.items() if kind == "limitation"),
+        reader_limitations=count.get(("limitation", "reader"), 0),
+        board_notes=boards,
+        strings=strings,
+        references=references,
+        orphan_leads=orphans,
+        cited_by=cited_by,
+        kept_as_lead=cited_by > 0,
+        has_pdf=pdf_path(study_id).is_file(),
+        figures=sum(1 for role in ("framework", "results") if figure_path(study_id, role).is_file()),
+        processing=processing,
+    )
+
+
+def delete_paper(study_id: int) -> bool:
+    """Delete a Paper and everything made from it.
+
+    Gone: its PDF and figures, Extraction, Claims, Research Ask index, job, References and
+    the Leads only it pointed at, and the notes its Claims put on any Board (with their
+    Strings). If other Studies still cite it, it stays in the Library as a Lead so their
+    Lineage holds; otherwise the Study itself is removed. False if it isn't a Paper.
+    """
+    from app.db import delete_note
+    from app.research_ask import drop_index
+
+    row = study_row(study_id)
+    if row is None or row["state"] != "paper":
+        return False
+    conn = get_connection()
+    try:
+        note_ids = _board_note_ids(conn, study_id)
+    finally:
+        conn.close()
+    for note_id in note_ids:
+        delete_note(note_id)
+    drop_index(study_id)
+
+    conn = get_connection()
+    try:
+        orphans = _orphan_lead_ids(conn, study_id)
+        keep = _cited_elsewhere(conn, study_id) > 0
+        conn.execute("DELETE FROM claims WHERE study_id = ?", (study_id,))
+        conn.execute("DELETE FROM research_jobs WHERE study_id = ?", (study_id,))
+        conn.execute("DELETE FROM paper_leads WHERE paper_id = ?", (study_id,))
+        conn.execute("DELETE FROM lead_dismissals WHERE paper_id = ?", (study_id,))
+        conn.execute("DELETE FROM identity_rejections WHERE paper_id = ?", (study_id,))
+        conn.execute("DELETE FROM cites WHERE from_study_id = ?", (study_id,))
+        conn.execute("UPDATE studies SET possible_match_id = NULL WHERE possible_match_id = ?", (study_id,))
+        for lead_id in orphans:
+            conn.execute("DELETE FROM studies WHERE id = ? AND state = 'lead'", (lead_id,))
+        if keep:
+            cleared = ", ".join(f"{column} = NULL" for column in _PAPER_ONLY_COLUMNS)
+            conn.execute(f"UPDATE studies SET state = 'lead', {cleared} WHERE id = ?", (study_id,))
+        else:
+            conn.execute("DELETE FROM studies WHERE id = ?", (study_id,))
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+    path = pdf_path(study_id)
+    for suffix in (".pdf", ".tei.xml", ".txt"):
+        path.with_suffix(suffix).unlink(missing_ok=True)
+    for role in ("framework", "results"):
+        figure_path(study_id, role).unlink(missing_ok=True)
+    return True
 
 
 def leads_like(study_id: int) -> list[sqlite3.Row]:
