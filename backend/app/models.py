@@ -255,10 +255,32 @@ class ResearchJob(BaseModel):
     queue_position: int | None = None
 
 
+class ResearchFolder(BaseModel):
+    """A named group of Studies. Ask reads only the Papers in this Folder."""
+
+    id: int
+    name: str
+    created_at: str
+    study_count: int
+
+
+class ResearchFolderName(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+
+    @field_validator("name")
+    @classmethod
+    def _strip(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("name must not be blank")
+        return stripped
+
+
 class StudySummary(BaseModel):
     id: int
     state: StudyState
     title: str
+    folder_id: int | None = None
     authors: list[str] = Field(default_factory=list)
     year: int | None = None
     venue: str | None = None
@@ -416,6 +438,26 @@ class PaperDeletionImpact(BaseModel):
     processing: bool
 
 
+class PaperTitle(BaseModel):
+    """The name the user wants this Paper to show."""
+
+    title: str = Field(min_length=1, max_length=1000)
+
+    @field_validator("title")
+    @classmethod
+    def _strip(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("title must not be blank")
+        return stripped
+
+
+class StudyFolderUpdate(BaseModel):
+    """Move an uploaded Paper into this Folder."""
+
+    folder_id: int
+
+
 class ReextractAll(BaseModel):
     queued: int
     busy: int
@@ -423,8 +465,11 @@ class ReextractAll(BaseModel):
 
 class ResearchAskRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
-    # The Papers selected in the Library; None or empty means the whole Library.
+    # The Papers ticked in the open Folder. None or empty means every Paper in that Folder
+    # when folder_id is set, and the whole Library when it is not.
     study_ids: list[int] | None = None
+    # When set, retrieval never leaves this Folder.
+    folder_id: int | None = None
 
 
 class ResearchCitation(BaseModel):
@@ -453,6 +498,13 @@ class ClaimPatch(BaseModel):
     text: str = Field(min_length=1, max_length=2000)
 
 
+class PaperFigureInfo(BaseModel):
+    """One captioned figure taken from a Paper's PDF."""
+
+    number: int
+    caption: str
+
+
 class StudyDetail(StudySummary):
     abstract: str | None = None
     original_filename: str | None = None
@@ -463,6 +515,8 @@ class StudyDetail(StudySummary):
     framework: str | None = None
     framework_figure: str | None = None
     results_figure: str | None = None
+    figures: list[PaperFigureInfo] = Field(default_factory=list)
+    tables: list[PaperFigureInfo] = Field(default_factory=list)
     extraction_model: str | None = None
     extraction_parser: str | None = None
     extracted_at: str | None = None

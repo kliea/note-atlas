@@ -50,21 +50,25 @@ def _key(row: sqlite3.Row, source: Source) -> str:
     return str(row[source.id_column]) if row[source.id_column] else f"s{row['id']}"
 
 
-def _known(work: Work, source: Source) -> tuple[int, str] | None:
-    """The Study Atlas already has for this work, if any."""
+def _known(work: Work, source: Source, folder_id: int | None) -> tuple[int, str] | None:
+    """The Study this Folder already has for this work, if any."""
     return research_store.find_same_study(
-        0, doi=work.doi, arxiv_id=work.arxiv_id, **{"openalex_id": None, **sources.id_kwargs(source, work.id)}
+        0,
+        doi=work.doi,
+        arxiv_id=work.arxiv_id,
+        folder_id=folder_id,
+        **{"openalex_id": None, **sources.id_kwargs(source, work.id)},
     )
 
 
-def _materialize(candidate: _Candidate, source: Source) -> int | None:
-    """The candidate's Study id, creating an API-found Lead when Atlas doesn't have it yet."""
+def _materialize(candidate: _Candidate, source: Source, folder_id: int | None) -> int | None:
+    """The candidate's Study id, creating an API-found Lead in this Folder when it isn't there yet."""
     if candidate.study_id is not None:
         return candidate.study_id
     work = candidate.work
     if work is None or not work.title:
         return None
-    known = _known(work, source)
+    known = _known(work, source, folder_id)
     if known is not None:
         return known[0]
     return research_store.create_lead(
@@ -76,6 +80,7 @@ def _materialize(candidate: _Candidate, source: Source) -> int | None:
         oa_url=work.oa_url,
         abstract=work.abstract,
         arxiv_id=work.arxiv_id,
+        folder_id=folder_id,
         **{"openalex_id": None, **sources.id_kwargs(source, work.id)},
     )
 
@@ -118,11 +123,12 @@ def siblings(
             year=row["year"], in_library=True, via=set(cited),
         )
 
+    folder_id = int(paper["folder_id"]) if paper["folder_id"] is not None else None
     by_source_id = {row[source.id_column]: sid for sid, row in parents.items() if row[source.id_column]}
     if api and by_source_id:
         for work in source.citing_works(list(by_source_id)):
             via = {by_source_id[ref] for ref in work.referenced_works if ref in by_source_id}
-            known = _known(work, source)
+            known = _known(work, source, folder_id)
             if not via or (known is not None and known[0] in excluded):
                 continue
             key = f"s{known[0]}" if known else work.id
@@ -160,7 +166,12 @@ def _cited_keys(row: sqlite3.Row, api: bool, source: Source) -> set[str]:
 
 
 def _ancestor_hop(
-    level: dict[int, sqlite3.Row], excluded_keys: set[str], excluded: set[int], api: bool, source: Source
+    level: dict[int, sqlite3.Row],
+    excluded_keys: set[str],
+    excluded: set[int],
+    api: bool,
+    source: Source,
+    folder_id: int | None,
 ) -> list[_Candidate]:
     counts: dict[str, set[int]] = {}
     for study_id, row in level.items():
@@ -183,7 +194,7 @@ def _ancestor_hop(
             )
             continue
         work = works.get(key)
-        known = _known(work, source) if work else None
+        known = _known(work, source, folder_id) if work else None
         if work is None or (known is not None and known[0] in excluded):
             continue
         candidates.append(
@@ -200,14 +211,15 @@ def _ancestor_hop(
 def ancestors(
     paper: sqlite3.Row, parents: dict[int, sqlite3.Row], excluded: set[int], api: bool, source: Source
 ) -> list[tuple[int, _Candidate]]:
+    folder_id = int(paper["folder_id"]) if paper["folder_id"] is not None else None
     excluded_keys = {_key(paper, source), *(_key(row, source) for row in parents.values())}
     excluded_keys |= {_key(row, source) for row in research_store.studies_by_id(excluded).values()}
     out: list[tuple[int, _Candidate]] = []
     level = parents
     for hop in range(1, HOPS + 1):
-        found = _ancestor_hop(level, excluded_keys, excluded, api, source)
+        found = _ancestor_hop(level, excluded_keys, excluded, api, source, folder_id)
         for candidate in found:
-            candidate.study_id = _materialize(candidate, source)
+            candidate.study_id = _materialize(candidate, source, folder_id)
         found = [c for c in found if c.study_id is not None and c.study_id not in excluded]
         out.extend((hop, c) for c in found)
         excluded_keys |= {c.key for c in found}
@@ -233,9 +245,10 @@ def compute_leads(paper_id: int) -> None:
     parents = research_store.studies_by_id(parent_ids)
     excluded = {paper_id, *parent_ids, *research_store.dismissed_ids(paper_id)}
 
+    folder_id = int(paper["folder_id"]) if paper["folder_id"] is not None else None
     sibling_rows: list[dict[str, object]] = []
     for candidate in siblings(paper, parents, excluded | research_store.reference_ids(paper_id), api, source):
-        study_id = _materialize(candidate, source)
+        study_id = _materialize(candidate, source, folder_id)
         if study_id is None or study_id in excluded:
             continue
         sibling_rows.append(

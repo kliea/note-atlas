@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Response, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Form, HTTPException, Query, Response, UploadFile
 
 import json
 from collections.abc import Iterator
@@ -29,7 +29,11 @@ from app.models import (
     ParentMarkUpdate,
     ReextractAll,
     ResearchAskRequest,
+    ResearchFolder,
+    ResearchFolderName,
+    PaperTitle,
     SendToBoard,
+    StudyFolderUpdate,
     StudyDetail,
     StudySummary,
 )
@@ -40,9 +44,50 @@ router = APIRouter(prefix="/research", tags=["research"])
 _MAX_PDF_BYTES = 100 * 1024 * 1024
 
 
+@router.get("/folders", response_model=list[ResearchFolder])
+def list_folders() -> list[ResearchFolder]:
+    return research_store.list_folders()
+
+
+@router.post("/folders", response_model=ResearchFolder, status_code=201)
+def create_folder(body: ResearchFolderName) -> ResearchFolder:
+    try:
+        return research_store.create_folder(body.name)
+    except research_store.FolderNameTaken as exc:
+        raise HTTPException(status_code=409, detail=f"A folder named {body.name} already exists") from exc
+
+
+@router.patch("/folders/{folder_id}", response_model=ResearchFolder)
+def rename_folder(folder_id: int, body: ResearchFolderName) -> ResearchFolder:
+    try:
+        folder = research_store.rename_folder(folder_id, body.name)
+    except research_store.FolderNameTaken as exc:
+        raise HTTPException(status_code=409, detail=f"A folder named {body.name} already exists") from exc
+    if folder is None:
+        raise HTTPException(status_code=404, detail="folder not found")
+    return folder
+
+
+@router.delete("/folders/{folder_id}", status_code=204)
+def delete_folder(folder_id: int) -> Response:
+    """Remove an empty Folder. The last Folder, and any Folder that still has Studies, stay."""
+    try:
+        deleted = research_store.delete_folder(folder_id)
+    except research_store.LastFolder as exc:
+        raise HTTPException(status_code=409, detail="Keep at least one folder") from exc
+    except research_store.FolderNotEmpty as exc:
+        raise HTTPException(status_code=409, detail="This folder still has studies") from exc
+    if not deleted:
+        raise HTTPException(status_code=404, detail="folder not found")
+    return Response(status_code=204)
+
+
 @router.post("/papers", response_model=list[StudySummary], status_code=201)
-async def upload_papers(files: list[UploadFile]) -> list[StudySummary]:
-    """Store each PDF as a Paper and queue it; parsing happens in the background."""
+async def upload_papers(
+    files: list[UploadFile],
+    folder_id: int | None = Form(None),
+) -> list[StudySummary]:
+    """Store each PDF as a Paper in this Folder and queue it; parsing happens in the background."""
     payloads: list[tuple[str, bytes]] = []
     for upload in files:
         data = await upload.read()
@@ -54,10 +99,12 @@ async def upload_papers(files: list[UploadFile]) -> list[StudySummary]:
         payloads.append((name, data))
     if not payloads:
         raise HTTPException(status_code=400, detail="no files uploaded")
+    if folder_id is not None and research_store.get_folder(folder_id) is None:
+        raise HTTPException(status_code=404, detail="folder not found")
 
     created: list[StudySummary] = []
     for name, data in payloads:
-        study_id = research_store.create_paper_upload(name, data, FIRST_STEP)
+        study_id = research_store.create_paper_upload(name, data, FIRST_STEP, folder_id)
         study = research_store.get_study(study_id)
         if study is not None:
             created.append(study)
@@ -69,8 +116,11 @@ async def upload_papers(files: list[UploadFile]) -> list[StudySummary]:
 def list_studies(
     state: Literal["all", "paper", "lead"] = "all",
     q: str = Query(default="", max_length=200),
+    folder_id: int | None = None,
 ) -> list[StudySummary]:
-    return research_store.list_studies(state, q)
+    if folder_id is not None and research_store.get_folder(folder_id) is None:
+        raise HTTPException(status_code=404, detail="folder not found")
+    return research_store.list_studies(state, q, folder_id)
 
 
 @router.get("/studies/{study_id}/file")
@@ -90,11 +140,63 @@ def study_file(study_id: int) -> FileResponse:
 
 @router.get("/studies/{study_id}/figure/{role}")
 def study_figure(study_id: int, role: Literal["framework", "results"]) -> FileResponse:
-    """The framework or results figure extracted from this Paper's PDF."""
+    """The framework figure, or a legacy single results figure."""
     path = research_store.figure_path(study_id, role)
     if not path.is_file():
         raise HTTPException(status_code=404, detail="figure not found")
     return FileResponse(path, media_type="image/png")
+
+
+@router.get("/studies/{study_id}/tables/{number}")
+def study_paper_table(study_id: int, number: int) -> FileResponse:
+    """One table from this Paper's PDF."""
+    if number < 1:
+        raise HTTPException(status_code=404, detail="table not found")
+    path = research_store.table_file(study_id, number)
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="table not found")
+    return FileResponse(path, media_type="image/png")
+
+
+@router.get("/studies/{study_id}/figures/{number}")
+def study_paper_figure(study_id: int, number: int) -> FileResponse:
+    """One captioned figure from this Paper's PDF."""
+    if number < 1:
+        raise HTTPException(status_code=404, detail="figure not found")
+    path = research_store.figure_file(study_id, number)
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="figure not found")
+    return FileResponse(path, media_type="image/png")
+
+
+@router.patch("/studies/{study_id}/title", response_model=StudyDetail)
+def rename_study(study_id: int, body: PaperTitle) -> StudyDetail:
+    """Rename an uploaded Paper. Later parse and resolution keep this title."""
+    if not research_store.rename_paper(study_id, body.title):
+        raise HTTPException(status_code=404, detail="paper not found")
+    study = research_store.get_study(study_id)
+    if study is None:
+        raise HTTPException(status_code=404, detail="paper not found")
+    return study
+
+
+@router.patch("/studies/{study_id}/folder", response_model=StudyDetail)
+def move_study_folder(study_id: int, body: StudyFolderUpdate) -> StudyDetail:
+    """Move an uploaded PDF into another Folder. Leads only this Paper uses move with it."""
+    if research_store.get_folder(body.folder_id) is None:
+        raise HTTPException(status_code=404, detail="folder not found")
+    try:
+        moved = research_store.move_paper(study_id, body.folder_id)
+    except research_store.PaperBusy as exc:
+        raise HTTPException(status_code=409, detail="This paper is still being processed") from exc
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="folder not found") from exc
+    if not moved:
+        raise HTTPException(status_code=404, detail="paper not found")
+    study = research_store.get_study(study_id)
+    if study is None:
+        raise HTTPException(status_code=404, detail="paper not found")
+    return study
 
 
 @router.get("/studies/{study_id}", response_model=StudyDetail)
@@ -352,14 +454,16 @@ def _sse(event: str, payload: dict[str, object]) -> str:
 
 @router.post("/ask")
 def ask_papers(body: ResearchAskRequest) -> StreamingResponse:
-    """Answer from the selected Papers' Extractions and Claims (or the whole Library)."""
+    """Answer from the ticked Papers, or every Paper in the Folder when folder_id is set."""
     question = body.question.strip()
     if not question:
         raise HTTPException(status_code=400, detail="question is required")
+    if body.folder_id is not None and research_store.get_folder(body.folder_id) is None:
+        raise HTTPException(status_code=404, detail="folder not found")
 
     def events() -> Iterator[str]:
         try:
-            plan = research_ask.plan_ask(question, study_ids=body.study_ids)
+            plan = research_ask.plan_ask(question, study_ids=body.study_ids, folder_id=body.folder_id)
             yield _sse(
                 "meta",
                 {"grounded": plan.grounded, "citations": [c.model_dump() for c in plan.citations]},
@@ -399,10 +503,15 @@ def reextract_paper(paper_id: int) -> StudyDetail:
 
 
 @router.post("/reextract-all", response_model=ReextractAll)
-def reextract_all() -> ReextractAll:
-    """After a model or parser upgrade: queue every extracted Paper that isn't busy."""
+def reextract_all(folder_id: int | None = None) -> ReextractAll:
+    """After a model or parser upgrade: queue every extracted Paper in this Folder that isn't busy.
+
+    With no folder_id, every Folder is queued.
+    """
+    if folder_id is not None and research_store.get_folder(folder_id) is None:
+        raise HTTPException(status_code=404, detail="folder not found")
     queued = busy = 0
-    for paper_id in research_store.extracted_paper_ids():
+    for paper_id in research_store.extracted_paper_ids(folder_id):
         if research_store.queue_step(paper_id, _REEXTRACT_FROM):
             queued += 1
         else:

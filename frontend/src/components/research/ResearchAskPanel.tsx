@@ -9,6 +9,7 @@ const NOTE_CARD_HEIGHT = 120;
 
 type ResearchAskPanelProps = {
   studyIds: number[];
+  folderId: number;
   scopeLabel: string;
   onCite: (citation: ResearchCitation) => void;
   onClose: () => void;
@@ -24,7 +25,7 @@ type Answer = {
   noteId: number | null;
 };
 
-export function ResearchAskPanel({ studyIds, scopeLabel, onCite, onClose }: ResearchAskPanelProps) {
+export function ResearchAskPanel({ studyIds, folderId, scopeLabel, onCite, onClose }: ResearchAskPanelProps) {
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState<Answer | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -47,6 +48,7 @@ export function ResearchAskPanel({ studyIds, scopeLabel, onCite, onClose }: Rese
       await streamResearchAsk(
         q,
         studyIds,
+        folderId,
         {
           onMeta: (meta) => update({ grounded: meta.grounded, citations: meta.citations }),
           onToken: (text) => setAnswer((current) => (current ? { ...current, text: current.text + text } : current)),
@@ -106,7 +108,7 @@ export function ResearchAskPanel({ studyIds, scopeLabel, onCite, onClose }: Rese
         </button>
       </form>
       <p className="research-muted research-ask-scope">
-        Over the Extractions and Claims of {scopeLabel}. Select Papers in the Library to narrow it.
+        Context: {scopeLabel}. Tick Papers in this folder to narrow it.
       </p>
       {answer && (
         <div className="research-ask-answer">

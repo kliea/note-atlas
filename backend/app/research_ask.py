@@ -4,7 +4,8 @@ Decision (docs/specs/research-track.md, "Ask"; issue #14):
 - Its own index (research_chunks + research_vec): research question, method, key results,
   scope, and every live Claim of each Paper. No full text, no Leads, and never the board's
   notes; board Ask likewise never sees this index.
-- Scope: the Papers selected in the Library, or the whole Library.
+- Scope: the Papers ticked in the open Folder, or every Paper in that Folder.
+  A Folder's Extractions never answer a question asked in another Folder.
 - Reuses the board Ask's grounding: MiniLM retrieval, lexical boost, decline when weak.
 - Citations are numbered like the context blocks, so "[2]" in an answer is citation 2,
   and each one names the exact Claim or field it came from.
@@ -19,6 +20,7 @@ import sqlite3
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, replace
 
+from app import research_store
 from app.db import get_connection
 from app.embed import embed_texts, serialize_embedding
 from app.llm import LlmError, chat
@@ -233,17 +235,43 @@ def _all_entries(study_ids: Sequence[int] | None) -> list[Entry]:
     return out
 
 
-def _vector_scores(question: str, embed: EmbedFn | None) -> dict[int, float]:
+def _vector_scores(
+    question: str, embed: EmbedFn | None, study_ids: Sequence[int] | None = None
+) -> dict[int, float]:
+    """Cosine similarity for the question. study_ids pre-filters inside sqlite-vec, before top-k."""
     conn = get_connection()
     try:
-        total = int(conn.execute("SELECT COUNT(*) FROM research_chunks").fetchone()[0])
-        if total == 0:
-            return {}
-        vector = (embed or embed_texts)([question])[0]
-        rows = conn.execute(
-            "SELECT rowid, distance FROM research_vec WHERE embedding MATCH ? AND k = ? ORDER BY distance",
-            (serialize_embedding(vector), min(total, _POOL)),
-        ).fetchall()
+        if study_ids is not None:
+            if not study_ids:
+                return {}
+            marks = ",".join("?" for _ in study_ids)
+            total = int(
+                conn.execute(
+                    f"SELECT COUNT(*) FROM research_chunks WHERE study_id IN ({marks})",
+                    list(study_ids),
+                ).fetchone()[0]
+            )
+            if total == 0:
+                return {}
+            vector = (embed or embed_texts)([question])[0]
+            rows = conn.execute(
+                f"""
+                SELECT rowid, distance FROM research_vec
+                WHERE embedding MATCH ? AND k = ?
+                  AND rowid IN (SELECT id FROM research_chunks WHERE study_id IN ({marks}))
+                ORDER BY distance
+                """,
+                (serialize_embedding(vector), min(total, _POOL), *study_ids),
+            ).fetchall()
+        else:
+            total = int(conn.execute("SELECT COUNT(*) FROM research_chunks").fetchone()[0])
+            if total == 0:
+                return {}
+            vector = (embed or embed_texts)([question])[0]
+            rows = conn.execute(
+                "SELECT rowid, distance FROM research_vec WHERE embedding MATCH ? AND k = ? ORDER BY distance",
+                (serialize_embedding(vector), min(total, _POOL)),
+            ).fetchall()
         # cosine distance ≈ 1 - similarity for L2-normalized MiniLM vectors
         return {int(r["rowid"]): max(0.0, min(1.0, 1.0 - float(r["distance"]))) for r in rows}
     finally:
@@ -262,12 +290,22 @@ def plan_ask(
     question: str,
     study_ids: Sequence[int] | None = None,
     embed: EmbedFn | None = None,
+    folder_id: int | None = None,
 ) -> ResearchAskPlan:
-    """Pick the entries to answer from, or decide there aren't any worth answering from."""
+    """Pick the entries to answer from, or decide there aren't any worth answering from.
+
+    folder_id keeps the answer inside one Folder: ticked Papers are intersected with it,
+    and an empty tick list means every Paper in that Folder.
+    """
     question = question.strip()
+    if folder_id is not None:
+        allowed = set(research_store.paper_ids_in_folder(folder_id))
+        study_ids = [study_id for study_id in study_ids if study_id in allowed] if study_ids else sorted(allowed)
+        if not study_ids:
+            return ResearchAskPlan(question=question, grounded=False, context=[], citations=[])
     _index_missing(study_ids)
     entries = _all_entries(study_ids)
-    scores = _vector_scores(question, embed) if entries else {}
+    scores = _vector_scores(question, embed, study_ids) if entries else {}
     kinds = {kind for pattern, kind in _KIND_WORDS if pattern.search(question)}
 
     scored: list[Entry] = []

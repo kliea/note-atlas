@@ -34,8 +34,9 @@ mcp = MCPServer(
     instructions=(
         "Note Atlas is the user's local knowledge base. Notes live on Boards, one domain "
         "of knowledge each. Start with list_boards, then scope search and ask to a Board. "
-        "The Research Track holds the user's academic Papers (list_studies, get_study, "
-        "research_ask); cite Papers by title and year. "
+        "The Research Track holds the user's academic Papers in Folders (list_research_folders, "
+        "list_studies, get_study, research_ask). Pass folder_id so Ask stays inside one Folder. "
+        "Cite Papers by title and year. "
         "Cite notes by title. Only call create_note when the user asks you to add a note."
     ),
 )
@@ -193,16 +194,25 @@ def _pick(item: dict[str, Any], keys: tuple[str, ...]) -> dict[str, Any]:
 
 
 @mcp.tool(annotations=READ_ONLY)
-def list_studies(state: str = "paper", query: str = "") -> list[dict[str, Any]]:
+def list_research_folders() -> list[dict[str, Any]]:
+    """List Research Track Folders. Ask and the Library stay inside one Folder."""
+    return _get("/research/folders")
+
+
+@mcp.tool(annotations=READ_ONLY)
+def list_studies(
+    state: str = "paper", query: str = "", folder_id: int | None = None
+) -> list[dict[str, Any]]:
     """List Research Track Studies: Papers the user uploaded, or Leads Atlas suggests reading.
 
     state: "paper" (default), "lead", or "all".
     query: optional text to filter by title.
+    folder_id: limit to one Folder. Omit to list every Folder.
     """
     if state not in ("paper", "lead", "all"):
         raise ValueError('state must be "paper", "lead" or "all"')
-    studies = _get("/research/studies", state=state, q=query or None)
-    return [_pick(study, ("id", "state", "title", "authors", "year", "venue", "doi")) for study in studies]
+    studies = _get("/research/studies", state=state, q=query or None, folder_id=folder_id)
+    return [_pick(study, ("id", "state", "title", "authors", "year", "venue", "doi", "folder_id")) for study in studies]
 
 
 @mcp.tool(annotations=READ_ONLY)
@@ -219,7 +229,7 @@ def get_study(study_id: int, include_references: bool = False) -> dict[str, Any]
         (
             "id", "state", "title", "authors", "year", "venue", "doi", "arxiv_id", "oa_url",
             "abstract", "research_question", "framework", "method", "key_results", "scope",
-            "framework_figure", "results_figure", "reference_count",
+            "framework_figure", "figures", "tables", "reference_count",
         ),
     )
     result["claims"] = [
@@ -244,13 +254,19 @@ def get_study(study_id: int, include_references: bool = False) -> dict[str, Any]
 
 
 @mcp.tool(annotations=READ_ONLY)
-def research_ask(question: str, study_ids: list[int] | None = None) -> dict[str, Any]:
+def research_ask(
+    question: str, study_ids: list[int] | None = None, folder_id: int | None = None
+) -> dict[str, Any]:
     """Ask Atlas's Research Ask (local LLM) a question answered from Papers' Extractions and
     Claims, with numbered citations to the Paper fields and Claims it used.
 
-    study_ids: limit to these Papers. Omit for the whole Library.
+    study_ids: limit to these Papers. Omit for every Paper in the Folder.
+    folder_id: keep the answer inside this Folder. Omit only when the question is about every Folder.
     """
-    return _stream_answer("/research/ask", {"question": question, "study_ids": study_ids or None})
+    payload: dict[str, Any] = {"question": question, "study_ids": study_ids or None}
+    if folder_id is not None:
+        payload["folder_id"] = folder_id
+    return _stream_answer("/research/ask", payload)
 
 
 @mcp.tool(annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world_hint=False))

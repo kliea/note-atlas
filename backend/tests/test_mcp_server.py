@@ -39,7 +39,7 @@ def test_tools_are_registered_with_read_only_hints() -> None:
     tools = {tool.name: tool for tool in asyncio.run(mcp_server.mcp.list_tools())}
     assert set(tools) == {
         "list_boards", "list_notes", "get_note", "search", "ask", "create_note",
-        "list_studies", "get_study", "research_ask",
+        "list_studies", "get_study", "research_ask", "list_research_folders",
     }
     assert tools["search"].annotations.read_only_hint is True
     assert tools["get_study"].annotations.read_only_hint is True
@@ -155,8 +155,11 @@ def test_get_study_names_a_missing_study(atlas: TestClient) -> None:
 def test_research_ask_collects_the_streamed_answer(atlas: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     seen: dict[str, object] = {}
 
-    def fake_plan(question: str, study_ids: list[int] | None = None) -> SimpleNamespace:
+    def fake_plan(
+        question: str, study_ids: list[int] | None = None, folder_id: int | None = None
+    ) -> SimpleNamespace:
         seen["study_ids"] = study_ids
+        seen["folder_id"] = folder_id
         return SimpleNamespace(grounded=True, citations=[])
 
     monkeypatch.setattr("app.research_ask.plan_ask", fake_plan)

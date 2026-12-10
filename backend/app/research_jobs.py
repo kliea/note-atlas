@@ -22,6 +22,7 @@ from app import (
     openalex,
     paper_extract,
     paper_figures,
+    paper_tables,
     paper_leads,
     paper_parents,
     reextract,
@@ -95,10 +96,10 @@ def _step_extract(study_id: int) -> None:
         scope=fields.scope,
         framework=fields.framework,
     )
-    framework_figure, results_figure = paper_figures.extract_figures(
-        research_store.pdf_path(study_id).read_bytes()
-    )
-    research_store.apply_figures(study_id, framework_figure, results_figure)
+    pdf_bytes = research_store.pdf_path(study_id).read_bytes()
+    framework_figure, figures = paper_figures.extract_figures(pdf_bytes)
+    research_store.apply_figures(study_id, framework_figure, figures)
+    research_store.apply_tables(study_id, paper_tables.extract_tables(pdf_bytes))
     reextract.merge_claims(study_id, "contribution", [(text, None) for text in fields.contributions])
 
 

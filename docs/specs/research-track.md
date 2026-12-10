@@ -74,6 +74,7 @@ Decision: [#9](https://github.com/kliea/note-atlas/issues/9).
 Decision: [#7](https://github.com/kliea/note-atlas/issues/7); prototype on branch `prototype/research-track-ui`.
 
 - `Board | Research` toggle in the top bar.
+- **Folders** above the Library: create, rename, and delete an empty Folder. The open Folder is the Library and the Ask context. Uploads and the Leads born from them join that Folder. A Paper can be moved to another Folder; Leads only that Paper uses move with it. A Paper can be renamed, and that title survives re-parse and scholarly resolution. The same work in two Folders stays two Studies, so context does not cross.
 - **Library table** (search; Papers / Leads / All; `+ Upload PDF`) with a **reader pane**: metadata + links, Extraction fields, Claim cards (yours / edited / stale badges; quote; edit; → send to board; + add your Limitation), per-section progress states.
 - **Lineage tab** → column graph: Ancestors → Parents → Paper → Siblings; Leads dashed; edge weight by mentions; click selects, double-click re-centres.
 - **Upload dialog** as prototyped: drop → "Is this the Lead you already have?" → progress list; closable.
@@ -89,7 +90,7 @@ Note = Claim text (title) + quote + attribution line; `source="paper"` skips rep
 
 Decision: [#14](https://github.com/kliea/note-atlas/issues/14).
 
-Over Extraction fields and Claims only (no full text, no Leads); scope = selected Library rows or the whole Library; answer in the reader pane with citations to the exact Claim/field; declines rather than invents; can be sent to the board as `source="ask"`; no crossover with board Ask.
+Over Extraction fields and Claims only (no full text, no Leads); scope = the Papers ticked in the open Folder, or every Paper in that Folder. Ask never reads another Folder. Answer in the reader pane with citations to the exact Claim/field; declines rather than invents; can be sent to the board as `source="ask"`; no crossover with board Ask.
 
 ## Re-extraction
 

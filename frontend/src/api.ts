@@ -21,6 +21,7 @@ import type {
   Claim,
   PaperDeletionImpact,
   ParentMark,
+  ResearchFolder,
   StudyDetail,
   StudySummary,
 } from "./types";
@@ -42,6 +43,14 @@ const API_BASE = import.meta.env.VITE_API_BASE ?? "http://127.0.0.1:8888";
 
 export function studyFigureUrl(studyId: number, role: "framework" | "results"): string {
   return `${API_BASE}/research/studies/${studyId}/figure/${role}`;
+}
+
+export function studyPaperFigureUrl(studyId: number, number: number): string {
+  return `${API_BASE}/research/studies/${studyId}/figures/${number}`;
+}
+
+export function studyPaperTableUrl(studyId: number, number: number): string {
+  return `${API_BASE}/research/studies/${studyId}/tables/${number}`;
 }
 
 export function studyFileUrl(studyId: number): string {
@@ -353,14 +362,19 @@ type ResearchAskHandlers = {
   onError: (detail: string) => void;
 };
 
-// Ask across Papers: the selected ones, or the whole Library when none are selected.
+// Ask across Papers in one Folder: the ticked ones, or every Paper in the Folder when none are ticked.
 export async function streamResearchAsk(
   question: string,
   studyIds: number[],
+  folderId: number,
   handlers: ResearchAskHandlers,
   signal?: AbortSignal,
 ): Promise<void> {
-  const payload = { question, study_ids: studyIds.length > 0 ? studyIds : null };
+  const payload = {
+    question,
+    study_ids: studyIds.length > 0 ? studyIds : null,
+    folder_id: folderId,
+  };
   await postSse(
     "/research/ask",
     payload,
@@ -377,17 +391,58 @@ export async function streamResearchAsk(
 
 export type StudyFilter = "all" | "paper" | "lead";
 
-export function uploadPapers(files: File[]): Promise<StudySummary[]> {
+export function uploadPapers(files: File[], folderId: number): Promise<StudySummary[]> {
   const body = new FormData();
+  body.append("folder_id", String(folderId));
   for (const file of files) {
     body.append("files", file, file.name);
   }
   return requestJson<StudySummary[]>("/research/papers", { method: "POST", body });
 }
 
-export function fetchStudies(state: StudyFilter, q: string): Promise<StudySummary[]> {
-  const params = new URLSearchParams({ state, q });
+export function fetchResearchFolders(): Promise<ResearchFolder[]> {
+  return requestJson<ResearchFolder[]>("/research/folders");
+}
+
+export function createResearchFolder(name: string): Promise<ResearchFolder> {
+  return requestJson<ResearchFolder>("/research/folders", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name }),
+  });
+}
+
+export function renameResearchFolder(id: number, name: string): Promise<ResearchFolder> {
+  return requestJson<ResearchFolder>(`/research/folders/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name }),
+  });
+}
+
+export function deleteResearchFolder(id: number): Promise<void> {
+  return requestNoContent(`/research/folders/${id}`, { method: "DELETE" });
+}
+
+export function fetchStudies(state: StudyFilter, q: string, folderId: number): Promise<StudySummary[]> {
+  const params = new URLSearchParams({ state, q, folder_id: String(folderId) });
   return requestJson<StudySummary[]>(`/research/studies?${params.toString()}`);
+}
+
+export function renamePaper(studyId: number, title: string): Promise<StudyDetail> {
+  return requestJson<StudyDetail>(`/research/studies/${studyId}/title`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title }),
+  });
+}
+
+export function movePaper(studyId: number, folderId: number): Promise<StudyDetail> {
+  return requestJson<StudyDetail>(`/research/studies/${studyId}/folder`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ folder_id: folderId }),
+  });
 }
 
 export function fetchStudy(id: number): Promise<StudyDetail> {
@@ -524,8 +579,11 @@ export function reextractPaper(paperId: number): Promise<StudyDetail> {
   return requestJson<StudyDetail>(`/research/studies/${paperId}/reextract`, { method: "POST" });
 }
 
-export function reextractAll(): Promise<{ queued: number; busy: number }> {
-  return requestJson<{ queued: number; busy: number }>("/research/reextract-all", { method: "POST" });
+export function reextractAll(folderId: number): Promise<{ queued: number; busy: number }> {
+  const params = new URLSearchParams({ folder_id: String(folderId) });
+  return requestJson<{ queued: number; busy: number }>(`/research/reextract-all?${params.toString()}`, {
+    method: "POST",
+  });
 }
 
 // --- Files pipeline (lab RAG) ---------------------------------------------------

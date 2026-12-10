@@ -216,8 +216,16 @@ export type ResearchJob = {
   queue_position: number | null;
 };
 
+export type ResearchFolder = {
+  id: number;
+  name: string;
+  created_at: string;
+  study_count: number;
+};
+
 export type StudySummary = {
   id: number;
+  folder_id: number | null;
   state: StudyState;
   title: string;
   authors: string[];
@@ -278,6 +286,11 @@ export type PaperDeletionImpact = {
   processing: boolean;
 };
 
+export type PaperFigureInfo = {
+  number: number;
+  caption: string;
+};
+
 export type StudyDetail = StudySummary & {
   abstract: string | null;
   original_filename: string | null;
@@ -288,6 +301,8 @@ export type StudyDetail = StudySummary & {
   framework: string | null;
   framework_figure: string | null;
   results_figure: string | null;
+  figures: PaperFigureInfo[];
+  tables: PaperFigureInfo[];
   extraction_model: string | null;
   extraction_parser: string | null;
   extracted_at: string | null;

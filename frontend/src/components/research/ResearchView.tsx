@@ -1,25 +1,33 @@
-import { useCallback, useEffect, useMemo, useState, type DragEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type DragEvent, type FormEvent, type ReactNode } from "react";
 import {
   addReaderLimitation,
   decideIdentity,
   deleteClaim,
   editClaim,
+  createResearchFolder,
+  deleteResearchFolder,
   fetchApiStatus,
   fetchBoards,
+  fetchResearchFolders,
   fetchStudies,
   fetchStudy,
   keepClaim,
   dismissLead,
   markParent,
   moveNote,
+  movePaper,
+  renamePaper,
   reextractAll,
   reextractPaper,
   refreshLeads,
   refreshParents,
+  renameResearchFolder,
   retryResolution,
   retryStudy,
   sendClaimToBoard,
   studyFigureUrl,
+  studyPaperFigureUrl,
+  studyPaperTableUrl,
   studyFileUrl,
   setApiEnabled,
   setApiSource,
@@ -34,6 +42,7 @@ import type {
   LeadItem,
   ParentMark,
   ResearchCitation,
+  ResearchFolder,
   ResearchJob,
   ScholarlySource,
   StudyDetail,
@@ -41,6 +50,7 @@ import type {
 } from "../../types";
 import { loadBoardCentre } from "../../boardCentre";
 import { ApiPill } from "./ApiPill";
+import { FolderBar } from "./FolderBar";
 import { ClaimCard } from "./ClaimCard";
 import { LeadsSection } from "./LeadsSection";
 import { LineageGraph } from "./LineageGraph";
@@ -50,6 +60,7 @@ import { UploadDialog } from "./UploadDialog";
 import { DeletePaperDialog } from "./DeletePaperDialog";
 
 const POLL_MS = 1200;
+const FOLDER_KEY = "atlas.research.folder";
 const FILTERS: StudyFilter[] = ["paper", "lead", "all"];
 const FILTER_LABELS: Record<StudyFilter, string> = { paper: "Papers", lead: "Leads", all: "All" };
 const STEP_LABELS: Record<string, string> = {
@@ -175,7 +186,14 @@ function byline(study: StudySummary): string {
   return [authors, [study.venue, study.year].filter(Boolean).join(" ")].filter(Boolean).join(" · ");
 }
 
-type ReaderTab = "reading" | "file" | "lineage";
+type ReaderTab = "reading" | "visuals" | "file" | "lineage";
+
+const READER_TABS: { id: ReaderTab; label: string }[] = [
+  { id: "reading", label: "Reading" },
+  { id: "visuals", label: "Tables and Figures" },
+  { id: "file", label: "File" },
+  { id: "lineage", label: "Lineage" },
+];
 
 // Open a Paper at one of its Claims (from a board note's Paper chip).
 export type ResearchTarget = { studyId: number; claimId: number | null };
@@ -191,21 +209,25 @@ export function ResearchView({ colorMode, target, onOpenNote }: ResearchViewProp
   const [highlightClaimId, setHighlightClaimId] = useState<number | null>(target?.claimId ?? null);
   const [highlightField, setHighlightField] = useState<string | null>(null);
   const [askOpen, setAskOpen] = useState(false);
-  // Papers ticked in the Library: Ask's scope (none ticked = the whole Library).
+  // Papers ticked in the open Folder. None ticked means every Paper in that Folder.
   const [askIds, setAskIds] = useState<Set<number>>(new Set());
+  const [folders, setFolders] = useState<ResearchFolder[]>([]);
+  const [folderId, setFolderId] = useState<number | null>(null);
+  const [renaming, setRenaming] = useState(false);
+  const [titleDraft, setTitleDraft] = useState("");
 
   useEffect(() => {
     function onKey(event: KeyboardEvent): void {
       const el = event.target as HTMLElement | null;
       const typing = el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
-      if (event.key === "/" && !typing && !event.metaKey && !event.ctrlKey) {
+      if (event.key === "/" && !typing && !event.metaKey && !event.ctrlKey && folderId !== null) {
         event.preventDefault();
         setAskOpen(true);
       }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [folderId]);
 
   function toggleAskId(id: number): void {
     setAskIds((current) => {
@@ -239,14 +261,37 @@ export function ResearchView({ colorMode, target, onOpenNote }: ResearchViewProp
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const loadStudies = useCallback(async () => {
+  const loadFolders = useCallback(async () => {
     try {
-      setStudies(await fetchStudies(filter, query));
+      const list = await fetchResearchFolders();
+      setFolders(list);
+      setFolderId((current) => {
+        if (current !== null && list.some((folder) => folder.id === current)) return current;
+        const stored = Number(localStorage.getItem(FOLDER_KEY));
+        return list.find((folder) => folder.id === stored)?.id ?? list[0]?.id ?? null;
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadFolders();
+  }, [loadFolders]);
+
+  useEffect(() => {
+    if (folderId !== null) localStorage.setItem(FOLDER_KEY, String(folderId));
+  }, [folderId]);
+
+  const loadStudies = useCallback(async () => {
+    if (folderId === null) return;
+    try {
+      setStudies(await fetchStudies(filter, query, folderId));
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
-  }, [filter, query]);
+  }, [filter, query, folderId]);
 
   const loadDetail = useCallback(async () => {
     if (selectedId === null) {
@@ -267,6 +312,17 @@ export function ResearchView({ colorMode, target, onOpenNote }: ResearchViewProp
   useEffect(() => {
     void loadDetail();
   }, [loadDetail]);
+
+  useEffect(() => {
+    if (detail?.folder_id != null && detail.folder_id !== folderId) {
+      setFolderId(detail.folder_id);
+      setAskIds(new Set());
+    }
+  }, [detail, folderId]);
+
+  useEffect(() => {
+    setRenaming(false);
+  }, [detail?.id]);
 
   const [apiStatus, setApiStatus] = useState<ApiStatus | null>(null);
 
@@ -295,29 +351,44 @@ export function ResearchView({ colorMode, target, onOpenNote }: ResearchViewProp
     if (!busy) return;
     const timer = window.setInterval(() => {
       void loadStudies();
+      void loadFolders();
       void loadDetail();
       void loadApiStatus();
     }, POLL_MS);
     return () => window.clearInterval(timer);
-  }, [busy, loadStudies, loadDetail, loadApiStatus]);
+  }, [busy, loadStudies, loadFolders, loadDetail, loadApiStatus]);
+
+  function selectFolder(id: number): void {
+    if (id === folderId) return;
+    setFolderId(id);
+    setAskIds(new Set());
+    setAskOpen(false);
+    setSelectedId(null);
+    setDetail(null);
+  }
 
   const upload = useCallback(
     async (files: File[]) => {
+      if (folderId === null) {
+        setError("Create a folder before uploading.");
+        return;
+      }
       const pdfs = files.filter(isPdf);
       if (pdfs.length === 0) {
         setError("Only PDF files can be uploaded.");
         return;
       }
       try {
-        const created = await uploadPapers(pdfs);
+        const created = await uploadPapers(pdfs, folderId);
         setFilter("paper");
         if (created[0]) setSelectedId(created[0].id);
         await loadStudies();
+        await loadFolders();
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err));
       }
     },
-    [loadStudies],
+    [folderId, loadStudies, loadFolders],
   );
 
   const retry = useCallback(
@@ -403,19 +474,21 @@ export function ResearchView({ colorMode, target, onOpenNote }: ResearchViewProp
   }, [selectedId, loadStudies]);
 
   const onReextractAll = useCallback(async () => {
+    if (folderId === null) return;
+    const name = folders.find((folder) => folder.id === folderId)?.name ?? "this folder";
     const ok = window.confirm(
-      "Re-extract every Paper with the current model? Your edits, sent Claims, your own Limitations, and deletions are kept.",
+      `Re-extract every Paper in ${name} with the current model? Your edits, sent Claims, your own Limitations, and deletions are kept.`,
     );
     if (!ok) return;
     try {
-      const { queued, busy } = await reextractAll();
-      setError(busy > 0 ? `Queued ${queued}; ${busy} already being processed were skipped.` : null);
+      const { queued, busy: skipped } = await reextractAll(folderId);
+      setError(skipped > 0 ? `Queued ${queued}; ${skipped} already being processed were skipped.` : null);
       await loadStudies();
       await loadDetail();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
-  }, [loadStudies, loadDetail]);
+  }, [folderId, folders, loadStudies, loadDetail]);
 
   const [boards, setBoards] = useState<Board[]>([]);
   useEffect(() => {
@@ -511,6 +584,75 @@ export function ResearchView({ colorMode, target, onOpenNote }: ResearchViewProp
     [selectedId, loadDetail],
   );
 
+  const folderName = folders.find((folder) => folder.id === folderId)?.name ?? "this folder";
+
+  async function onRename(event: FormEvent): Promise<void> {
+    event.preventDefault();
+    if (detail === null) return;
+    const title = titleDraft.trim();
+    if (!title) return;
+    try {
+      const updated = await renamePaper(detail.id, title);
+      setDetail(updated);
+      setRenaming(false);
+      await loadStudies();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  async function onMoveFolder(nextFolderId: number): Promise<void> {
+    if (detail === null || detail.folder_id === nextFolderId) return;
+    try {
+      const updated = await movePaper(detail.id, nextFolderId);
+      setDetail(updated);
+      if (updated.folder_id != null) setFolderId(updated.folder_id);
+      setAskIds(new Set());
+      await loadFolders();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  async function createFolder(name: string): Promise<void> {
+    try {
+      const folder = await createResearchFolder(name);
+      await loadFolders();
+      selectFolder(folder.id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+      throw err;
+    }
+  }
+
+  async function renameFolder(id: number, name: string): Promise<void> {
+    try {
+      await renameResearchFolder(id, name);
+      await loadFolders();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+      throw err;
+    }
+  }
+
+  async function removeFolder(folder: ResearchFolder): Promise<void> {
+    const ok = window.confirm(`Delete the empty folder "${folder.name}"?`);
+    if (!ok) return;
+    try {
+      await deleteResearchFolder(folder.id);
+      if (folderId === folder.id) {
+        setAskIds(new Set());
+        setAskOpen(false);
+        setSelectedId(null);
+        setDetail(null);
+        setFolderId(null);
+      }
+      await loadFolders();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  }
+
   function onDrop(event: DragEvent<HTMLDivElement>): void {
     event.preventDefault();
     setDragging(false);
@@ -533,6 +675,14 @@ export function ResearchView({ colorMode, target, onOpenNote }: ResearchViewProp
     >
       <div className="surface pane">
       <section className="research-library" aria-label="Library">
+        <FolderBar
+          folders={folders}
+          selectedId={folderId}
+          onSelect={selectFolder}
+          onCreate={createFolder}
+          onRename={renameFolder}
+          onDelete={removeFolder}
+        />
         <div className="research-row">
           <input
             className="research-search"
@@ -549,7 +699,8 @@ export function ResearchView({ colorMode, target, onOpenNote }: ResearchViewProp
             type="button"
             className="nav-btn"
             onClick={() => setAskOpen(true)}
-            title="Ask across the ticked Papers, or the whole Library (shortcut: /)"
+            disabled={folderId === null}
+            title={`Ask across the ticked Papers, or every Paper in ${folderName} (shortcut: /)`}
           >
             Ask /
           </button>
@@ -586,8 +737,8 @@ export function ResearchView({ colorMode, target, onOpenNote }: ResearchViewProp
         {studies.length === 0 ? (
           <div className="research-empty">
             {filter === "lead"
-              ? "No Leads yet. Every reference in an uploaded Paper becomes a Lead."
-              : "No Papers yet. Drop a PDF anywhere here, or use + Upload PDF."}
+              ? `No Leads yet in ${folderName}. Every reference in an uploaded Paper becomes a Lead.`
+              : `No Papers yet in ${folderName}. Drop a PDF anywhere here, or use + Upload PDF.`}
           </div>
         ) : (
           <table className="research-table">
@@ -647,11 +798,14 @@ export function ResearchView({ colorMode, target, onOpenNote }: ResearchViewProp
 
       <div className="surface pane">
       <section className="research-reader" aria-label="Reader">
-        {askOpen && (
+        {askOpen && folderId !== null && (
           <ResearchAskPanel
             studyIds={[...askIds]}
+            folderId={folderId}
             scopeLabel={
-              askIds.size === 0 ? "the whole Library" : `${askIds.size} selected Paper${askIds.size === 1 ? "" : "s"}`
+              askIds.size === 0
+                ? `every Paper in ${folderName}`
+                : `${askIds.size} selected Paper${askIds.size === 1 ? "" : "s"} in ${folderName}`
             }
             onCite={onCite}
             onClose={() => setAskOpen(false)}
@@ -661,26 +815,82 @@ export function ResearchView({ colorMode, target, onOpenNote }: ResearchViewProp
           <p className="research-muted">Select a Paper or Lead to read it here.</p>
         ) : (
           <>
-            <h2 className="research-title">
-              {detail.title} <StateBadge state={detail.state} /> <StatusBadge study={detail} />
-            </h2>
+            {renaming && detail.state === "paper" ? (
+              <form className="research-row research-rename" onSubmit={(event) => void onRename(event)}>
+                <input
+                  className="research-search"
+                  aria-label="Paper title"
+                  maxLength={1000}
+                  autoFocus
+                  value={titleDraft}
+                  onChange={(event) => setTitleDraft(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") setRenaming(false);
+                  }}
+                />
+                <button type="submit" className="nav-btn" disabled={!titleDraft.trim()}>
+                  Save
+                </button>
+                <button type="button" className="research-link-btn" onClick={() => setRenaming(false)}>
+                  Cancel
+                </button>
+              </form>
+            ) : (
+              <h2 className="research-title">
+                {detail.title} <StateBadge state={detail.state} /> <StatusBadge study={detail} />
+                {detail.state === "paper" && (
+                  <button
+                    type="button"
+                    className="research-link-btn research-rename-btn"
+                    onClick={() => {
+                      setTitleDraft(detail.title);
+                      setRenaming(true);
+                    }}
+                  >
+                    Rename
+                  </button>
+                )}
+              </h2>
+            )}
             <p className="research-muted">
               {byline(detail)} <StudyLinks study={detail} />
             </p>
             {detail.state === "paper" && (
+              <div className="research-row">
               <div className="research-row research-chips" role="tablist" aria-label="Paper view">
-                {(["reading", "file", "lineage"] as const).map((t) => (
+                {READER_TABS.map((item) => (
                   <button
-                    key={t}
+                    key={item.id}
                     type="button"
                     role="tab"
-                    aria-selected={tab === t}
-                    className={`research-chip ${tab === t ? "on" : ""}`}
-                    onClick={() => setTab(t)}
+                    aria-selected={tab === item.id}
+                    className={`research-chip ${tab === item.id ? "on" : ""}`}
+                    onClick={() => setTab(item.id)}
                   >
-                    {t === "reading" ? "Reading" : t === "file" ? "File" : "Lineage"}
+                    {item.label}
                   </button>
                 ))}
+              </div>
+                <label className="research-move">
+                  Folder
+                  <select
+                    aria-label="Folder for this PDF"
+                    value={detail.folder_id ?? ""}
+                    disabled={folders.length < 2 || isActive(detail.job)}
+                    title={
+                      isActive(detail.job)
+                        ? "This paper is still being processed"
+                        : "Move this PDF to another folder"
+                    }
+                    onChange={(event) => void onMoveFolder(Number(event.target.value))}
+                  >
+                    {folders.map((folder) => (
+                      <option key={folder.id} value={folder.id}>
+                        {folder.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
                 <button
                   type="button"
                   className="research-link-btn research-delete-paper"
@@ -691,7 +901,9 @@ export function ResearchView({ colorMode, target, onOpenNote }: ResearchViewProp
                 </button>
               </div>
             )}
-            {detail.state === "paper" && tab === "file" ? (
+            {detail.state === "paper" && tab === "visuals" ? (
+              <TablesAndFigures studyId={detail.id} figures={detail.figures} tables={detail.tables} />
+            ) : detail.state === "paper" && tab === "file" ? (
               <div className="research-file-view">
                 <p className="research-muted research-file-name">
                   {detail.original_filename ?? "Uploaded PDF"}
@@ -849,6 +1061,7 @@ export function ResearchView({ colorMode, target, onOpenNote }: ResearchViewProp
               setDetail(null);
             }
             void loadStudies();
+            void loadFolders();
           }}
         />
       )}
@@ -911,6 +1124,58 @@ function ExtractionFigure({
         <span className="research-figure-caption">{caption}</span>
       </dd>
     </div>
+  );
+}
+
+function VisualList({
+  studyId,
+  items,
+  kind,
+}: {
+  studyId: number;
+  items: StudyDetail["figures"];
+  kind: "figure" | "table";
+}) {
+  const src = kind === "figure" ? studyPaperFigureUrl : studyPaperTableUrl;
+  return (
+    <div className="research-figures">
+      {items.map((item) => (
+        <figure key={item.number} className="research-figure-block">
+          <img className="research-figure" src={src(studyId, item.number)} alt={item.caption} />
+          <figcaption className="research-figure-caption">{item.caption}</figcaption>
+        </figure>
+      ))}
+    </div>
+  );
+}
+
+function TablesAndFigures({
+  studyId,
+  figures,
+  tables,
+}: {
+  studyId: number;
+  figures: StudyDetail["figures"];
+  tables: StudyDetail["tables"];
+}) {
+  if (figures.length === 0 && tables.length === 0) {
+    return <p className="research-muted">No tables or figures found in this PDF.</p>;
+  }
+  return (
+    <>
+      <h3 className="research-heading">Tables ({tables.length})</h3>
+      {tables.length === 0 ? (
+        <p className="research-muted">No tables found in this PDF.</p>
+      ) : (
+        <VisualList studyId={studyId} items={tables} kind="table" />
+      )}
+      <h3 className="research-heading">Figures ({figures.length})</h3>
+      {figures.length === 0 ? (
+        <p className="research-muted">No figures found in this PDF.</p>
+      ) : (
+        <VisualList studyId={studyId} items={figures} kind="figure" />
+      )}
+    </>
   );
 }
 
@@ -997,9 +1262,6 @@ function PaperExtraction({
               </div>
               {key === "framework" && (
                 <ExtractionFigure studyId={detail.id} role="framework" caption={detail.framework_figure} />
-              )}
-              {key === "key_results" && (
-                <ExtractionFigure studyId={detail.id} role="results" caption={detail.results_figure} />
               )}
             </div>
           ))}

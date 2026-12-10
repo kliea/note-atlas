@@ -76,7 +76,11 @@ _Avoid_: stub, placeholder, suggestion
 The graph of Papers and Leads connected by parent relationships.
 
 **Library**:
-The Research Track's browsable collection of Papers.
+The Research Track's browsable collection of Papers, shown one Folder at a time.
+
+**Folder**:
+A named group of Studies in the Research Track. A Study belongs to exactly one Folder, and Ask reads only that Folder's Extractions and Claims.
+_Avoid_: collection, project, board (a Board is a separate workspace), files folder (those belong to a Board)
 
 ### Review
 

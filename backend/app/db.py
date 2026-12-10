@@ -131,7 +131,7 @@ def _load_sqlite_vec(conn: sqlite3.Connection) -> None:
 
 
 def migrate(conn: sqlite3.Connection | None = None) -> None:
-    """Apply pending schema versions (1 notes, 2 chunks, 3 space, 4 extract_status, 5 point context, 6 research track, 7 scholarly resolution, 8 Siblings and Ancestors, 9 notes sent from a Paper, 10 Research Track Ask index, 11 Semantic Scholar ids, 12 Files pipeline, 13 Boards, 14 framework summary and figures, 15 Review workspace)."""
+    """Apply pending schema versions (1 notes, 2 chunks, 3 space, 4 extract_status, 5 point context, 6 research track, 7 scholarly resolution, 8 Siblings and Ancestors, 9 notes sent from a Paper, 10 Research Track Ask index, 11 Semantic Scholar ids, 12 Files pipeline, 13 Boards, 14 framework summary and figures, 15 Review workspace, 16 Research folders, 17 a renamed Paper title, 18 every figure in a Paper, 19 every table in a Paper)."""
     owns_connection = conn is None
     if conn is None:
         conn = get_connection()
@@ -193,6 +193,18 @@ def migrate(conn: sqlite3.Connection | None = None) -> None:
         if 15 not in applied:
             _migrate_v15(conn)
             conn.execute("INSERT INTO schema_migrations (version) VALUES (15)")
+        if 16 not in applied:
+            _migrate_v16(conn)
+            conn.execute("INSERT INTO schema_migrations (version) VALUES (16)")
+        if 17 not in applied:
+            _migrate_v17(conn)
+            conn.execute("INSERT INTO schema_migrations (version) VALUES (17)")
+        if 18 not in applied:
+            _migrate_v18(conn)
+            conn.execute("INSERT INTO schema_migrations (version) VALUES (18)")
+        if 19 not in applied:
+            _migrate_v19(conn)
+            conn.execute("INSERT INTO schema_migrations (version) VALUES (19)")
         conn.commit()
     finally:
         if owns_connection:
@@ -200,7 +212,7 @@ def migrate(conn: sqlite3.Connection | None = None) -> None:
 
 
 def migrate_down(target_version: int, conn: sqlite3.Connection | None = None) -> None:
-    """Roll schema back to target_version. v15 drops the Review workspace; v14 drops the framework summary and figure captions; v13 drops Boards; v12 drops the Files pipeline tables; v11 drops Semantic Scholar ids; v10 drops the Research Ask index; v9 drops note → Paper links; v8 drops Siblings and Ancestors; v7 drops scholarly resolution; v6 drops the research track; v5 drops point context; v4 drops extract_status; v3 drops space."""
+    """Roll schema back to target_version. v19 drops a Paper's table list; v18 drops a Paper's figure list; v17 drops a renamed Paper title; v16 drops Research folders; v15 drops the Review workspace; v14 drops the framework summary and figure captions; v13 drops Boards; v12 drops the Files pipeline tables; v11 drops Semantic Scholar ids; v10 drops the Research Ask index; v9 drops note → Paper links; v8 drops Siblings and Ancestors; v7 drops scholarly resolution; v6 drops the research track; v5 drops point context; v4 drops extract_status; v3 drops space."""
     if target_version < 2:
         raise ValueError("cannot roll back below schema version 2 (chunks + sqlite-vec)")
     owns_connection = conn is None
@@ -213,6 +225,18 @@ def migrate_down(target_version: int, conn: sqlite3.Connection | None = None) ->
             raise ValueError(
                 f"target version {target_version} is ahead of applied {current}"
             )
+        if 19 in applied and target_version < 19:
+            _downgrade_v19(conn)
+            conn.execute("DELETE FROM schema_migrations WHERE version = 19")
+        if 18 in applied and target_version < 18:
+            _downgrade_v18(conn)
+            conn.execute("DELETE FROM schema_migrations WHERE version = 18")
+        if 17 in applied and target_version < 17:
+            _downgrade_v17(conn)
+            conn.execute("DELETE FROM schema_migrations WHERE version = 17")
+        if 16 in applied and target_version < 16:
+            _downgrade_v16(conn)
+            conn.execute("DELETE FROM schema_migrations WHERE version = 16")
         if 15 in applied and target_version < 15:
             _downgrade_v15(conn)
             conn.execute("DELETE FROM schema_migrations WHERE version = 15")
@@ -783,6 +807,80 @@ def _migrate_v15(conn: sqlite3.Connection) -> None:
 def _downgrade_v15(conn: sqlite3.Connection) -> None:
     for table in ("review_reports", "review_jobs", "manuscripts", "sjr_venues"):
         conn.execute(f"DROP TABLE IF EXISTS {table}")
+
+
+# Research Folders. A Study belongs to one Folder; Ask and identity stay inside it.
+# The name matches research_store.DEFAULT_FOLDER_NAME so existing Studies land in "Library".
+def _migrate_v16(conn: sqlite3.Connection) -> None:
+    from datetime import datetime, timezone
+
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS research_folders (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+            created_at TEXT NOT NULL
+        )
+        """
+    )
+    now = datetime.now(timezone.utc).isoformat()
+    row = conn.execute(
+        "SELECT id FROM research_folders WHERE name = 'Library' COLLATE NOCASE"
+    ).fetchone()
+    if row is None:
+        cursor = conn.execute(
+            "INSERT INTO research_folders (name, created_at) VALUES ('Library', ?)",
+            (now,),
+        )
+        folder_id = int(cursor.lastrowid)
+    else:
+        folder_id = int(row["id"])
+    if "folder_id" not in _column_names(conn, "studies"):
+        conn.execute(
+            "ALTER TABLE studies ADD COLUMN folder_id INTEGER REFERENCES research_folders(id)"
+        )
+    conn.execute("UPDATE studies SET folder_id = ? WHERE folder_id IS NULL", (folder_id,))
+    conn.execute("CREATE INDEX IF NOT EXISTS studies_folder ON studies (folder_id)")
+
+
+def _migrate_v17(conn: sqlite3.Connection) -> None:
+    """A title the user typed stays; parse and resolution leave it alone."""
+    if "title_edited" not in _column_names(conn, "studies"):
+        conn.execute("ALTER TABLE studies ADD COLUMN title_edited INTEGER NOT NULL DEFAULT 0")
+
+
+def _downgrade_v17(conn: sqlite3.Connection) -> None:
+    if "title_edited" in _column_names(conn, "studies"):
+        conn.execute("ALTER TABLE studies DROP COLUMN title_edited")
+
+
+def _migrate_v18(conn: sqlite3.Connection) -> None:
+    """Every captioned figure in a Paper, not only the one results figure."""
+    if "figures_json" not in _column_names(conn, "studies"):
+        conn.execute("ALTER TABLE studies ADD COLUMN figures_json TEXT")
+
+
+def _downgrade_v18(conn: sqlite3.Connection) -> None:
+    if "figures_json" in _column_names(conn, "studies"):
+        conn.execute("ALTER TABLE studies DROP COLUMN figures_json")
+
+
+def _migrate_v19(conn: sqlite3.Connection) -> None:
+    """Every table in a Paper, kept beside its figures."""
+    if "tables_json" not in _column_names(conn, "studies"):
+        conn.execute("ALTER TABLE studies ADD COLUMN tables_json TEXT")
+
+
+def _downgrade_v19(conn: sqlite3.Connection) -> None:
+    if "tables_json" in _column_names(conn, "studies"):
+        conn.execute("ALTER TABLE studies DROP COLUMN tables_json")
+
+
+def _downgrade_v16(conn: sqlite3.Connection) -> None:
+    conn.execute("DROP INDEX IF EXISTS studies_folder")
+    if "folder_id" in _column_names(conn, "studies"):
+        conn.execute("ALTER TABLE studies DROP COLUMN folder_id")
+    conn.execute("DROP TABLE IF EXISTS research_folders")
 
 
 def _downgrade_v13(conn: sqlite3.Connection) -> None:

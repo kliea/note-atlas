@@ -1,4 +1,4 @@
-"""Framework and results figures are the graphics sitting under their captions."""
+"""Every captioned figure is kept, and one of them is chosen for the framework."""
 
 from __future__ import annotations
 
@@ -31,14 +31,28 @@ def _paper() -> bytes:
     return data
 
 
-def test_architecture_beats_a_flow_and_comparison_beats_a_chart() -> None:
-    framework, results = extract_figures(_paper())
-    assert framework is not None and results is not None
+def test_every_captioned_figure_is_kept_and_architecture_is_the_framework() -> None:
+    framework, figures = extract_figures(_paper())
+    assert [figure.number for figure in figures] == [1, 2, 4, 7]
+    assert framework is not None
     assert framework.caption.startswith("FIGURE 1.")
     assert "Architecture" in framework.caption
-    assert framework.png.startswith(b"\x89PNG")
-    assert results.caption.startswith("FIGURE 7.")
-    assert "Comparative" in results.caption
+    assert all(figure.png.startswith(b"\x89PNG") for figure in figures)
+    assert figures[-1].caption.startswith("FIGURE 7.")
+
+
+def test_a_drawn_chart_above_its_caption_is_kept() -> None:
+    doc = pymupdf.open()
+    page = doc.new_page(width=576, height=700)
+    page.draw_rect(pymupdf.Rect(70, 80, 480, 260), color=(0, 0, 0), fill=(0.2, 0.2, 0.2), width=1)
+    page.insert_text((70, 290), "Figure 1: FNR control in tumor segmentation.", fontsize=11)
+    data = doc.tobytes()
+    doc.close()
+    _framework, figures = extract_figures(data)
+    assert [figure.number for figure in figures] == [1]
+    assert figures[0].caption.startswith("FIGURE 1.")
+    assert "FNR control" in figures[0].caption
+    assert figures[0].png.startswith(b"\x89PNG")
 
 
 def test_a_pdf_without_captions_has_no_figures() -> None:
@@ -46,4 +60,4 @@ def test_a_pdf_without_captions_has_no_figures() -> None:
     doc.new_page()
     data = doc.tobytes()
     doc.close()
-    assert extract_figures(data) == (None, None)
+    assert extract_figures(data) == (None, [])

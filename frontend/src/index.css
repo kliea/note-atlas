@@ -45,44 +45,45 @@ html[data-theme="light"] {
 
 html[data-theme="dark"] {
   color-scheme: dark;
-  --soft-bg: #243044;
-  --soft-shadow: #121a26;
-  --soft-light: #33465e;
-  --soft-blue: #93c5fd;
-  --soft-green: #22c55e;
-  --soft-orange: #fb923c;
-  --soft-green-text: #86efac;
-  --soft-orange-text: #fdba74;
-  --soft-text: #f8fafc;
-  --soft-muted: #d1d9e6;
-  --soft-danger: #fecdd3;
-  --soft-danger-bg: #3f1d28;
-  --soft-ok-bg: #123024;
-  --soft-wait-bg: #2c3b50;
-  --flow-a: #1d4e7a;
-  --flow-b: #16365a;
-  --flow-c: #2a6294;
-  --flow-d: #0e2238;
-  --bg: #1a2740;
+  /* Solarized Dark: base03/base02 grounds, base0 body, base1 emphasis, base01 secondary. */
+  --soft-bg: #073642;
+  --soft-shadow: #001e26;
+  --soft-light: #135566;
+  --soft-blue: #268bd2;
+  --soft-green: #859900;
+  --soft-orange: #cb4b16;
+  --soft-green-text: #859900;
+  --soft-orange-text: #cb4b16;
+  --soft-text: #839496;
+  --soft-muted: #586e75;
+  --soft-danger: #dc322f;
+  --soft-danger-bg: color-mix(in srgb, #dc322f 16%, #002b36);
+  --soft-ok-bg: color-mix(in srgb, #859900 18%, #002b36);
+  --soft-wait-bg: color-mix(in srgb, #b58900 14%, #073642);
+  --flow-a: #0b5164;
+  --flow-b: #073642;
+  --flow-c: #146378;
+  --flow-d: #00212b;
+  --bg: #002b36;
   --panel: var(--soft-bg);
-  --fg: var(--soft-text);
+  --fg: #93a1a1;
   --muted: var(--soft-muted);
-  --line: rgba(148, 163, 184, 0.35);
+  --line: color-mix(in srgb, #586e75 55%, transparent);
   --ok: var(--soft-ok-bg);
   --ok-fg: var(--soft-green-text);
   --err: var(--soft-danger-bg);
   --err-fg: var(--soft-danger);
   --wait: var(--soft-wait-bg);
-  --wait-fg: var(--soft-text);
+  --wait-fg: #b58900;
   --accent: var(--soft-blue);
-  --accent-fg: #0f172a;
-  --hover: color-mix(in srgb, var(--soft-blue) 14%, var(--soft-bg));
-  --selected: color-mix(in srgb, var(--soft-blue) 20%, var(--soft-bg));
-  --input-bg: var(--soft-bg);
+  --accent-fg: #002b36;
+  --hover: color-mix(in srgb, var(--soft-blue) 16%, var(--soft-bg));
+  --selected: color-mix(in srgb, var(--soft-blue) 24%, var(--soft-bg));
+  --input-bg: #002b36;
   --note-node: var(--soft-bg);
-  --tag-bg: color-mix(in srgb, var(--soft-blue) 16%, var(--soft-bg));
-  --tag-fg: #dbeafe;
-  --tag-edge: var(--soft-orange-text);
+  --tag-bg: color-mix(in srgb, #2aa198 18%, var(--soft-bg));
+  --tag-fg: #2aa198;
+  --tag-edge: #b58900;
   --danger: var(--soft-danger);
 }
 
@@ -297,6 +298,7 @@ h1 {
   margin: 0 0 0.2rem;
   font-size: 1.35rem;
   font-weight: 600;
+  color: var(--fg);
 }
 
 h2 {
@@ -858,14 +860,10 @@ textarea {
   font: inherit;
   font-size: 0.78rem;
   letter-spacing: 0.02em;
-  color: #ffffff;
+  color: var(--accent-fg);
   background: var(--soft-blue);
   border-radius: 0.3rem;
   padding: 0.08rem 0.4rem;
-}
-
-html[data-theme="dark"] .board-shortcuts kbd {
-  color: #0f172a;
 }
 
 .react-flow__node:focus-visible,
@@ -1052,6 +1050,15 @@ html[data-theme="dark"] .board-shortcuts kbd {
   font: inherit;
 }
 
+.research-folders {
+  margin-bottom: 0.7rem;
+}
+
+.research-folder-count {
+  margin-left: 0.35rem;
+  color: var(--muted);
+}
+
 .research-chips {
   margin: 0.6rem 0;
 }
@@ -1152,6 +1159,18 @@ html[data-theme="dark"] .board-shortcuts kbd {
   text-transform: none;
   letter-spacing: 0;
   color: var(--fg);
+}
+
+.research-rename {
+  margin: 0.3rem 0 0.25rem;
+}
+
+.research-rename-btn {
+  margin-left: 0.6rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
 }
 
 .research-heading {
@@ -1255,8 +1274,26 @@ html[data-theme="dark"] .board-shortcuts kbd {
 }
 
 .research-delete-paper {
-  margin-left: auto;
   color: var(--danger);
+}
+
+.research-move {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.research-move select {
+  font: inherit;
+  color: var(--fg);
+  background: var(--input-bg);
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  padding: 0.15rem 0.35rem;
+  max-width: 12rem;
 }
 
 .research-delete-impact p {
@@ -1353,6 +1390,15 @@ html[data-theme="dark"] .board-shortcuts kbd {
 }
 
 .research-fields dd {
+  margin: 0;
+}
+
+.research-figures {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.research-figure-block {
   margin: 0;
 }
 

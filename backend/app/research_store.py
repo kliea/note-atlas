@@ -9,6 +9,7 @@ from pathlib import Path
 
 from app.db import get_connection, resolve_db_path
 from app.paper_figures import PaperFigure
+from app.paper_tables import PaperTable
 from app.models import (
     BoardNoteCount,
     Claim,
@@ -17,6 +18,7 @@ from app.models import (
     PaperDeletionImpact,
     PossibleMatch,
     ReferenceItem,
+    ResearchFolder,
     ResearchJob,
     StudyDetail,
     StudySummary,
@@ -26,6 +28,37 @@ from app.tei import ParsedPaper
 
 PARSER_GROBID = "grobid-0.9.1-crf"
 PARSER_TEXT_ONLY = "pypdf-text"
+# Migration v16 puts every existing Study here. Keep the name in sync with db._migrate_v16.
+DEFAULT_FOLDER_NAME = "Library"
+
+
+class FolderNameTaken(Exception):
+    """A Folder with this name already exists."""
+
+
+class FolderNotEmpty(Exception):
+    """The Folder still has Studies, so it cannot be deleted."""
+
+
+class LastFolder(Exception):
+    """The Research Track always keeps one Folder."""
+
+
+class PaperBusy(Exception):
+    """The Paper is still being read, so its Folder cannot change yet."""
+
+
+def _same_folder_sql() -> str:
+    """Studies that share this Study's Folder, including both having none."""
+    return """
+      AND (
+        folder_id = (SELECT src.folder_id FROM studies src WHERE src.id = ?)
+        OR (
+          folder_id IS NULL
+          AND (SELECT src.folder_id FROM studies src WHERE src.id = ?) IS NULL
+        )
+      )
+    """
 
 
 def _now() -> str:
@@ -43,21 +76,228 @@ def pdf_path(study_id: int) -> Path:
     return papers_dir() / f"{study_id}.pdf"
 
 
-# --- uploads -----------------------------------------------------------------
+# --- folders -------------------------------------------------------------------
 
 
-def create_paper_upload(filename: str, pdf_bytes: bytes, first_step: str) -> int:
-    """Store the PDF, create its Study as a Paper, and queue its job."""
-    title = Path(filename).stem or "Untitled paper"
-    now = _now()
+def _ensure_default_folder(conn: sqlite3.Connection) -> int:
+    row = conn.execute(
+        "SELECT id FROM research_folders WHERE name = ? COLLATE NOCASE",
+        (DEFAULT_FOLDER_NAME,),
+    ).fetchone()
+    if row is not None:
+        return int(row["id"])
+    cursor = conn.execute(
+        "INSERT INTO research_folders (name, created_at) VALUES (?, ?)",
+        (DEFAULT_FOLDER_NAME, _now()),
+    )
+    return int(cursor.lastrowid)
+
+
+def list_folders() -> list[ResearchFolder]:
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            """
+            SELECT f.id, f.name, f.created_at,
+                   (SELECT COUNT(*) FROM studies s WHERE s.folder_id = f.id) AS study_count
+            FROM research_folders f
+            ORDER BY f.id
+            """
+        ).fetchall()
+        return [
+            ResearchFolder(
+                id=int(row["id"]),
+                name=row["name"],
+                created_at=row["created_at"],
+                study_count=int(row["study_count"]),
+            )
+            for row in rows
+        ]
+    finally:
+        conn.close()
+
+
+def get_folder(folder_id: int) -> ResearchFolder | None:
+    return next((folder for folder in list_folders() if folder.id == folder_id), None)
+
+
+def create_folder(name: str) -> ResearchFolder:
+    """Add a Folder. Names are unique, ignoring case."""
+    conn = get_connection()
+    try:
+        try:
+            cursor = conn.execute(
+                "INSERT INTO research_folders (name, created_at) VALUES (?, ?)",
+                (name.strip(), _now()),
+            )
+            conn.commit()
+            folder_id = int(cursor.lastrowid)
+        except sqlite3.IntegrityError as exc:
+            raise FolderNameTaken(name) from exc
+    finally:
+        conn.close()
+    folder = get_folder(folder_id)
+    assert folder is not None
+    return folder
+
+
+def rename_folder(folder_id: int, name: str) -> ResearchFolder | None:
+    conn = get_connection()
+    try:
+        row = conn.execute("SELECT id FROM research_folders WHERE id = ?", (folder_id,)).fetchone()
+        if row is None:
+            return None
+        try:
+            conn.execute(
+                "UPDATE research_folders SET name = ? WHERE id = ?",
+                (name.strip(), folder_id),
+            )
+            conn.commit()
+        except sqlite3.IntegrityError as exc:
+            raise FolderNameTaken(name) from exc
+    finally:
+        conn.close()
+    return get_folder(folder_id)
+
+
+def delete_folder(folder_id: int) -> bool:
+    """Delete an empty Folder. The last Folder, and any Folder that still has Studies, stay."""
+    conn = get_connection()
+    try:
+        row = conn.execute("SELECT id FROM research_folders WHERE id = ?", (folder_id,)).fetchone()
+        if row is None:
+            return False
+        count = int(conn.execute("SELECT COUNT(*) FROM research_folders").fetchone()[0])
+        if count <= 1:
+            raise LastFolder()
+        studies = int(
+            conn.execute("SELECT COUNT(*) FROM studies WHERE folder_id = ?", (folder_id,)).fetchone()[0]
+        )
+        if studies:
+            raise FolderNotEmpty()
+        conn.execute("DELETE FROM research_folders WHERE id = ?", (folder_id,))
+        conn.commit()
+        return True
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def move_paper(study_id: int, folder_id: int) -> bool:
+    """Move an uploaded Paper into another Folder.
+
+    Leads that only this Paper uses move with it, so its Lineage stays in the new
+    Folder. A Lead another Paper still uses stays put. False when this is not a Paper.
+    """
+    conn = get_connection()
+    try:
+        row = conn.execute("SELECT * FROM studies WHERE id = ?", (study_id,)).fetchone()
+        if row is None or row["state"] != "paper":
+            return False
+        if conn.execute("SELECT 1 FROM research_folders WHERE id = ?", (folder_id,)).fetchone() is None:
+            raise KeyError(folder_id)
+        busy = conn.execute(
+            "SELECT 1 FROM research_jobs WHERE study_id = ? AND status IN ('queued', 'running')",
+            (study_id,),
+        ).fetchone()
+        if busy is not None:
+            raise PaperBusy()
+        identity = (row["doi"], row["arxiv_id"], row["openalex_id"], row["s2_id"])
+        moved = row["folder_id"] != folder_id
+        if moved:
+            lead_ids = _orphan_lead_ids(conn, study_id)
+            ids = [study_id, *lead_ids]
+            marks = ",".join("?" for _ in ids)
+            conn.execute(
+                f"UPDATE studies SET folder_id = ? WHERE id IN ({marks})",
+                (folder_id, *ids),
+            )
+            conn.execute(
+                """
+                UPDATE studies SET possible_match_id = NULL
+                WHERE id = ?
+                  AND possible_match_id IS NOT NULL
+                  AND possible_match_id NOT IN (SELECT id FROM studies WHERE folder_id = ?)
+                """,
+                (study_id, folder_id),
+            )
+            conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+    if not moved:
+        return True
+    same = find_same_study(
+        study_id,
+        doi=identity[0],
+        arxiv_id=identity[1],
+        openalex_id=identity[2],
+        s2_id=identity[3],
+    )
+    if (
+        same is not None
+        and same[1] == "paper"
+        and same[0] < study_id
+        and not match_rejected(study_id, same[0])
+    ):
+        set_possible_match(study_id, same[0])
+    return True
+
+
+def rename_paper(study_id: int, title: str) -> bool:
+    """Set the Paper's title and keep it through later parse and resolution. False if it isn't a Paper."""
     conn = get_connection()
     try:
         cursor = conn.execute(
             """
-            INSERT INTO studies (state, title, original_filename, created_at)
-            VALUES ('paper', ?, ?, ?)
+            UPDATE studies SET title = ?, title_edited = 1
+            WHERE id = ? AND state = 'paper'
             """,
-            (title, filename, now),
+            (title.strip(), study_id),
+        )
+        conn.commit()
+        return cursor.rowcount == 1
+    finally:
+        conn.close()
+
+
+def paper_ids_in_folder(folder_id: int) -> list[int]:
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            "SELECT id FROM studies WHERE state = 'paper' AND folder_id = ? ORDER BY id",
+            (folder_id,),
+        ).fetchall()
+        return [int(row[0]) for row in rows]
+    finally:
+        conn.close()
+
+
+# --- uploads -----------------------------------------------------------------
+
+
+def create_paper_upload(
+    filename: str, pdf_bytes: bytes, first_step: str, folder_id: int | None = None
+) -> int:
+    """Store the PDF, create its Study as a Paper in this Folder, and queue its job."""
+    title = Path(filename).stem or "Untitled paper"
+    now = _now()
+    conn = get_connection()
+    try:
+        if folder_id is None:
+            folder_id = _ensure_default_folder(conn)
+        elif conn.execute("SELECT 1 FROM research_folders WHERE id = ?", (folder_id,)).fetchone() is None:
+            raise KeyError(folder_id)
+        cursor = conn.execute(
+            """
+            INSERT INTO studies (state, title, original_filename, created_at, folder_id)
+            VALUES ('paper', ?, ?, ?, ?)
+            """,
+            (title, filename, now, folder_id),
         )
         study_id = int(cursor.lastrowid)
         target = pdf_path(study_id)
@@ -92,7 +332,7 @@ def apply_parse(study_id: int, parsed: ParsedPaper) -> None:
         conn.execute(
             """
             UPDATE studies
-            SET title = COALESCE(NULLIF(?, ''), title),
+            SET title = CASE WHEN title_edited = 1 THEN title ELSE COALESCE(NULLIF(?, ''), title) END,
                 authors_json = ?, year = ?, doi = ?, arxiv_id = COALESCE(?, arxiv_id),
                 abstract = NULLIF(?, ''),
                 references_status = 'ok', extraction_parser = ?
@@ -109,15 +349,17 @@ def apply_parse(study_id: int, parsed: ParsedPaper) -> None:
                 study_id,
             ),
         )
+        owner = conn.execute("SELECT folder_id FROM studies WHERE id = ?", (study_id,)).fetchone()
+        folder_id = owner["folder_id"] if owner is not None else None
         now = _now()
         for order_idx, ref in enumerate(parsed.references):
             title = ref.title or ref.raw or "Untitled reference"
             cursor = conn.execute(
                 """
                 INSERT INTO studies (
-                    state, title, authors_json, year, venue, doi, arxiv_id, created_at
+                    state, title, authors_json, year, venue, doi, arxiv_id, created_at, folder_id
                 )
-                VALUES ('lead', ?, ?, ?, ?, ?, ?, ?)
+                VALUES ('lead', ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     title,
@@ -127,6 +369,7 @@ def apply_parse(study_id: int, parsed: ParsedPaper) -> None:
                     ref.doi,
                     ref.arxiv_id,
                     now,
+                    folder_id,
                 ),
             )
             conn.execute(
@@ -326,10 +569,13 @@ def _summary_fields(row: sqlite3.Row, positions: dict[int, int]) -> dict[str, ob
         "resolve_after": row["resolve_after"],
         "job": job,
         "created_at": row["created_at"],
+        "folder_id": row["folder_id"],
     }
 
 
-def list_studies(state: str = "all", query: str = "") -> list[StudySummary]:
+def list_studies(
+    state: str = "all", query: str = "", folder_id: int | None = None
+) -> list[StudySummary]:
     clauses: list[str] = []
     params: list[object] = []
     if state in ("lead", "paper"):
@@ -338,6 +584,9 @@ def list_studies(state: str = "all", query: str = "") -> list[StudySummary]:
     if query.strip():
         clauses.append("s.title LIKE ?")
         params.append(f"%{query.strip()}%")
+    if folder_id is not None:
+        clauses.append("s.folder_id = ?")
+        params.append(folder_id)
     where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
     conn = get_connection()
     try:
@@ -465,6 +714,8 @@ def get_study(study_id: int) -> StudyDetail | None:
                 "framework": row["framework"],
                 "framework_figure": row["framework_figure"],
                 "results_figure": row["results_figure"],
+                "figures": _figure_items(row["figures_json"]),
+                "tables": _figure_items(row["tables_json"]),
                 "extraction_model": row["extraction_model"],
                 "extraction_parser": row["extraction_parser"],
                 "extracted_at": row["extracted_at"],
@@ -541,33 +792,103 @@ def apply_fields(
 
 
 def figure_path(study_id: int, role: str) -> Path:
-    """PNG for the framework or results figure, beside the Paper's PDF."""
+    """PNG for the framework figure, or a legacy single results figure."""
     if role not in ("framework", "results"):
         raise ValueError(role)
     return papers_dir() / f"{study_id}-{role}.png"
 
 
+def figure_file(study_id: int, number: int) -> Path:
+    """PNG for one captioned figure, beside the Paper's PDF."""
+    if number < 1:
+        raise ValueError(number)
+    return papers_dir() / f"{study_id}-fig-{number}.png"
+
+
+def table_file(study_id: int, number: int) -> Path:
+    """PNG for one table, beside the Paper's PDF."""
+    if number < 1:
+        raise ValueError(number)
+    return papers_dir() / f"{study_id}-table-{number}.png"
+
+
+def apply_tables(study_id: int, tables: list[PaperTable]) -> None:
+    """Store every table. An empty list clears them."""
+    for path in papers_dir().glob(f"{study_id}-table-*.png"):
+        path.unlink(missing_ok=True)
+    stored: list[dict[str, object]] = []
+    for table in tables:
+        table_file(study_id, table.number).write_bytes(table.png)
+        stored.append({"number": table.number, "caption": table.caption})
+    conn = get_connection()
+    try:
+        conn.execute(
+            "UPDATE studies SET tables_json = ? WHERE id = ?",
+            (json.dumps(stored) if stored else None, study_id),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
 def apply_figures(
-    study_id: int, framework: PaperFigure | None, results: PaperFigure | None
+    study_id: int, framework: PaperFigure | None, figures: list[PaperFigure]
 ) -> None:
-    """Store the two figure captions and write their PNGs. None clears that figure."""
-    captions = {
-        "framework": _store_figure(study_id, "framework", framework),
-        "results": _store_figure(study_id, "results", results),
-    }
+    """Store the framework figure and every captioned figure. An empty list clears them."""
+    framework_caption = _store_figure(study_id, "framework", framework)
+    stored = _store_paper_figures(study_id, figures)
     conn = get_connection()
     try:
         conn.execute(
             """
             UPDATE studies
-            SET framework_figure = NULLIF(?, ''), results_figure = NULLIF(?, '')
+            SET framework_figure = NULLIF(?, ''), results_figure = NULL, figures_json = ?
             WHERE id = ?
             """,
-            (captions["framework"], captions["results"], study_id),
+            (framework_caption, json.dumps(stored) if stored else None, study_id),
         )
         conn.commit()
     finally:
         conn.close()
+
+
+def _figure_items(raw: str | None) -> list[dict[str, object]]:
+    if not raw:
+        return []
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError:
+        return []
+    if not isinstance(data, list):
+        return []
+    items: list[dict[str, object]] = []
+    for item in data:
+        if not isinstance(item, dict) or "number" not in item or "caption" not in item:
+            continue
+        items.append({"number": int(item["number"]), "caption": str(item["caption"])})
+    return items
+
+
+def _store_paper_figures(study_id: int, figures: list[PaperFigure]) -> list[dict[str, object]]:
+    """Replace this Paper's figure PNGs. The legacy single results file goes with them."""
+    for path in papers_dir().glob(f"{study_id}-fig-*.png"):
+        path.unlink(missing_ok=True)
+    figure_path(study_id, "results").unlink(missing_ok=True)
+    stored: list[dict[str, object]] = []
+    for figure in figures:
+        figure_file(study_id, figure.number).write_bytes(figure.png)
+        stored.append({"number": figure.number, "caption": figure.caption})
+    return stored
+
+
+def remove_figure_files(study_id: int) -> None:
+    """Drop the framework figure, the legacy results figure, every captioned figure, and every table."""
+    for role in ("framework", "results"):
+        figure_path(study_id, role).unlink(missing_ok=True)
+    for path in papers_dir().glob(f"{study_id}-fig-*.png"):
+        path.unlink(missing_ok=True)
+    for path in papers_dir().glob(f"{study_id}-table-*.png"):
+        path.unlink(missing_ok=True)
 
 
 def _store_figure(study_id: int, role: str, figure: PaperFigure | None) -> str | None:
@@ -662,11 +983,18 @@ def apply_claim_merge(
         conn.close()
 
 
-def extracted_paper_ids() -> list[int]:
+def extracted_paper_ids(folder_id: int | None = None) -> list[int]:
     conn = get_connection()
     try:
+        clause = ""
+        params: list[object] = []
+        if folder_id is not None:
+            clause = " AND folder_id = ?"
+            params.append(folder_id)
         rows = conn.execute(
-            "SELECT id FROM studies WHERE state = 'paper' AND extracted_at IS NOT NULL ORDER BY id"
+            "SELECT id FROM studies WHERE state = 'paper' AND extracted_at IS NOT NULL"
+            f"{clause} ORDER BY id",
+            params,
         ).fetchall()
         return [int(r[0]) for r in rows]
     finally:
@@ -885,7 +1213,7 @@ def apply_work(
         conn.execute(
             """
             UPDATE studies
-            SET title = COALESCE(NULLIF(?, ''), title),
+            SET title = CASE WHEN title_edited = 1 THEN title ELSE COALESCE(NULLIF(?, ''), title) END,
                 authors_json = CASE WHEN ? = '[]' THEN authors_json ELSE ? END,
                 year = COALESCE(?, year),
                 venue = COALESCE(?, venue),
@@ -915,6 +1243,10 @@ def apply_work(
         conn.close()
 
 
+# Omitted folder_id means "the Folder this Study already belongs to".
+_FOLDER_UNSET = object()
+
+
 def find_same_study(
     study_id: int,
     *,
@@ -922,8 +1254,9 @@ def find_same_study(
     arxiv_id: str | None,
     openalex_id: str | None,
     s2_id: str | None = None,
+    folder_id: int | None | object = _FOLDER_UNSET,
 ) -> tuple[int, str] | None:
-    """Another Study sharing a strong identifier: (id, state)."""
+    """Another Study in the same Folder sharing a strong identifier: (id, state)."""
     clauses: list[str] = []
     params: list[object] = []
     for column, value in (("doi", doi), ("arxiv_id", arxiv_id), ("openalex_id", openalex_id), ("s2_id", s2_id)):
@@ -934,10 +1267,21 @@ def find_same_study(
         return None
     conn = get_connection()
     try:
+        if folder_id is _FOLDER_UNSET:
+            owner = (
+                conn.execute("SELECT folder_id FROM studies WHERE id = ?", (study_id,)).fetchone()
+                if study_id
+                else None
+            )
+            folder_id = owner["folder_id"] if owner is not None else None
+        if folder_id is None:
+            folder_sql, folder_params = " AND folder_id IS NULL", []
+        else:
+            folder_sql, folder_params = " AND folder_id = ?", [folder_id]
         row = conn.execute(
             f"SELECT id, state FROM studies WHERE id != ? AND ({' OR '.join(clauses)}) "
-            "ORDER BY state DESC, id LIMIT 1",
-            (study_id, *params),
+            f"{folder_sql} ORDER BY state DESC, id LIMIT 1",
+            (study_id, *params, *folder_params),
         ).fetchone()
         return (int(row["id"]), str(row["state"])) if row else None
     finally:
@@ -1034,8 +1378,9 @@ def papers_like(study_id: int) -> list[sqlite3.Row]:
             SELECT id, title, year FROM studies
             WHERE state = 'paper' AND id < ?
               AND id NOT IN (SELECT study_id FROM identity_rejections WHERE paper_id = ?)
-            """,
-            (study_id, study_id),
+            """
+            + _same_folder_sql(),
+            (study_id, study_id, study_id, study_id),
         ).fetchall()
     finally:
         conn.close()
@@ -1079,8 +1424,7 @@ def discard_upload(study_id: int) -> None:
         conn.close()
     for suffix in (".pdf", ".tei.xml", ".txt"):
         path.with_suffix(suffix).unlink(missing_ok=True)
-    for role in ("framework", "results"):
-        figure_path(study_id, role).unlink(missing_ok=True)
+    remove_figure_files(study_id)
 
 
 # --- deleting a Paper -------------------------------------------------------------
@@ -1098,6 +1442,8 @@ _PAPER_ONLY_COLUMNS = (
     "framework",
     "framework_figure",
     "results_figure",
+    "figures_json",
+    "tables_json",
     "extraction_model",
     "extraction_parser",
     "extracted_at",
@@ -1225,7 +1571,9 @@ def deletion_impact(study_id: int) -> PaperDeletionImpact | None:
         cited_by=cited_by,
         kept_as_lead=cited_by > 0,
         has_pdf=pdf_path(study_id).is_file(),
-        figures=sum(1 for role in ("framework", "results") if figure_path(study_id, role).is_file()),
+        figures=len(list(papers_dir().glob(f"{study_id}-fig-*.png")))
+        + len(list(papers_dir().glob(f"{study_id}-table-*.png")))
+        + sum(1 for role in ("framework", "results") if figure_path(study_id, role).is_file()),
         processing=processing,
     )
 
@@ -1280,8 +1628,7 @@ def delete_paper(study_id: int) -> bool:
     path = pdf_path(study_id)
     for suffix in (".pdf", ".tei.xml", ".txt"):
         path.with_suffix(suffix).unlink(missing_ok=True)
-    for role in ("framework", "results"):
-        figure_path(study_id, role).unlink(missing_ok=True)
+    remove_figure_files(study_id)
     return True
 
 
@@ -1298,8 +1645,9 @@ def leads_like(study_id: int) -> list[sqlite3.Row]:
             WHERE state = 'lead' AND id != ?
               AND id NOT IN (SELECT study_id FROM identity_rejections WHERE paper_id = ?)
               AND id NOT IN (SELECT to_study_id FROM cites WHERE from_study_id = ?)
-            """,
-            (study_id, study_id, study_id),
+            """
+            + _same_folder_sql(),
+            (study_id, study_id, study_id, study_id, study_id),
         ).fetchall()
     finally:
         conn.close()
@@ -1529,6 +1877,10 @@ def _aliases(conn: sqlite3.Connection, study_ids: list[int]) -> dict[int, int]:
              OR lower(b.arxiv_id) = lower(a.arxiv_id) OR b.openalex_id = a.openalex_id
              OR b.s2_id = a.s2_id
         WHERE a.id IN ({marks})
+          AND (
+            b.folder_id = a.folder_id
+            OR (b.folder_id IS NULL AND a.folder_id IS NULL)
+          )
         """,
         list(study_ids),
     ).fetchall()
@@ -1548,6 +1900,13 @@ def papers_citing(study_ids: list[int]) -> dict[int, set[int]]:
             SELECT c.from_study_id, c.to_study_id
             FROM cites c JOIN studies s ON s.id = c.from_study_id
             WHERE s.state = 'paper' AND c.to_study_id IN ({marks})
+              AND (
+                s.folder_id = (SELECT p.folder_id FROM studies p WHERE p.id = c.to_study_id)
+                OR (
+                  s.folder_id IS NULL
+                  AND (SELECT p.folder_id FROM studies p WHERE p.id = c.to_study_id) IS NULL
+                )
+              )
             """,
             list(aliases),
         ).fetchall()
@@ -1571,19 +1930,29 @@ def create_lead(
     abstract: str | None,
     s2_id: str | None = None,
     arxiv_id: str | None = None,
+    folder_id: int | None = None,
 ) -> int:
-    """A Lead found through the scholarly API rather than a reference list."""
+    """A Lead found through the scholarly API rather than a reference list.
+
+    It joins the Folder that found it. With no Folder, it joins the default one so it
+    stays visible and does not sit outside every Folder.
+    """
     conn = get_connection()
     try:
+        if folder_id is None:
+            folder_id = _ensure_default_folder(conn)
         cursor = conn.execute(
             """
             INSERT INTO studies (
                 state, title, authors_json, year, venue, doi, openalex_id, oa_url, abstract,
-                s2_id, arxiv_id, created_at
+                s2_id, arxiv_id, created_at, folder_id
             )
-            VALUES ('lead', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES ('lead', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            (title, json.dumps(authors), year, venue, doi, openalex_id, oa_url, abstract, s2_id, arxiv_id, _now()),
+            (
+                title, json.dumps(authors), year, venue, doi, openalex_id, oa_url, abstract,
+                s2_id, arxiv_id, _now(), folder_id,
+            ),
         )
         conn.commit()
         return int(cursor.lastrowid)
