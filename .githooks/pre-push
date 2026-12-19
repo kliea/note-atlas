@@ -1,0 +1,30 @@
+#!/bin/sh
+set -eu
+repo_root=$(git rev-parse --show-toplevel)
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  case "$remote_ref" in
+    refs/heads/main|refs/heads/staging)
+      echo "Direct pushes to main and staging are blocked by this local hook; use a pull request." >&2
+      exit 1
+      ;;
+  esac
+
+  case "$local_ref" in
+    refs/heads/*)
+      if [ "$remote_sha" != "0000000000000000000000000000000000000000" ]; then
+        range="$remote_sha..$local_sha"
+      elif git rev-parse --verify --quiet refs/remotes/origin/staging >/dev/null; then
+        base=$(git merge-base refs/remotes/origin/staging "$local_sha")
+        range="$base..$local_sha"
+      else
+        git log --format=%s --no-merges "$local_sha" --not --remotes=origin |
+          while IFS= read -r subject; do
+            python3 "$repo_root/scripts/validate_commit_messages.py" --subject "$subject"
+          done
+        continue
+      fi
+      python3 "$repo_root/scripts/validate_commit_messages.py" --range "$range"
+      ;;
+  esac
+done
