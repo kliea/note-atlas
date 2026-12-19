@@ -11,7 +11,6 @@ on:
 
 permissions:
   contents: read
-  pull-requests: read
 
 jobs:
   branch-policy:
@@ -24,9 +23,9 @@ jobs:
           persist-credentials: false
       - name: Validate branch, approvals, or protected-branch push
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           EVENT_NAME: ${{ github.event_name }}
           EVENT_PATH: ${{ github.event_path }}
           REPOSITORY: ${{ github.repository }}
+          WRITE_COLLABORATORS: ${{ vars.GOVERNANCE_WRITE_COLLABORATORS }}
           CURRENT_SHA: ${{ github.sha }}
         run: python3 .github/scripts/check_branch_policy.py

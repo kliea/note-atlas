@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import sys
 import tempfile
@@ -18,10 +19,6 @@ import check_branch_policy
 import check_ci_gate
 import detect_scope
 from scripts.validate_commit_messages import SUBJECT
-
-
-def collaborator(login: str, permission: str = "push") -> dict:
-    return {"login": login, "permissions": {permission: True}}
 
 
 def pull_request(base: str = "staging", head: str = "feat/search", author: str = "author") -> dict:
@@ -124,9 +121,15 @@ class BranchPolicyTests(unittest.TestCase):
             )
 
     def test_solo_maintainer_exception_does_not_call_reviews_api(self) -> None:
-        with patch.object(check_branch_policy, "api", return_value=[collaborator("author", "admin")]) as api:
-            check_branch_policy.check_pull_request({"pull_request": pull_request()})
-        self.assertEqual(api.call_count, 1)
+        with patch.dict(os.environ, {"WRITE_COLLABORATORS": json.dumps(["author"])}):
+            with patch.object(check_branch_policy, "api") as api:
+                check_branch_policy.check_pull_request({"pull_request": pull_request()})
+        api.assert_not_called()
+
+    def test_missing_reviewer_configuration_fails_closed(self) -> None:
+        with patch.dict(os.environ, {"WRITE_COLLABORATORS": ""}):
+            with self.assertRaisesRegex(check_branch_policy.PolicyError, "GOVERNANCE_WRITE_COLLABORATORS"):
+                check_branch_policy.check_pull_request({"pull_request": pull_request()})
 
     def test_available_reviewer_must_approve_latest_head(self) -> None:
         reviews = [
@@ -137,13 +140,13 @@ class BranchPolicyTests(unittest.TestCase):
                 "commit_id": "previous-sha",
             }
         ]
-        with patch.object(
-            check_branch_policy,
-            "api",
-            side_effect=[[collaborator("author"), collaborator("reviewer")], reviews],
+        with patch.dict(
+            os.environ,
+            {"WRITE_COLLABORATORS": json.dumps(["author", "reviewer"])},
         ):
-            with self.assertRaisesRegex(check_branch_policy.PolicyError, "found 0"):
-                check_branch_policy.check_pull_request({"pull_request": pull_request()})
+            with patch.object(check_branch_policy, "api", return_value=reviews):
+                with self.assertRaisesRegex(check_branch_policy.PolicyError, "found 0"):
+                    check_branch_policy.check_pull_request({"pull_request": pull_request()})
 
     def test_two_available_main_reviewers_require_two_approvals(self) -> None:
         reviews = [
@@ -155,28 +158,25 @@ class BranchPolicyTests(unittest.TestCase):
             }
             for index, login in enumerate(("reviewer-one", "reviewer-two"))
         ]
-        with patch.object(
-            check_branch_policy,
-            "api",
-            side_effect=[
-                [collaborator("author"), collaborator("reviewer-one"), collaborator("reviewer-two")],
-                reviews,
-            ],
+        with patch.dict(
+            os.environ,
+            {
+                "WRITE_COLLABORATORS": json.dumps(
+                    ["author", "reviewer-one", "reviewer-two"]
+                )
+            },
         ):
-            check_branch_policy.check_pull_request(
-                {"pull_request": pull_request(base="main", head="staging")}
-            )
+            with patch.object(check_branch_policy, "api", return_value=reviews):
+                check_branch_policy.check_pull_request(
+                    {"pull_request": pull_request(base="main", head="staging")}
+                )
 
     def test_hotfix_to_main_requires_emergency_label(self) -> None:
         event = {"pull_request": pull_request(base="main", head="hotfix/urgent")}
         with self.assertRaisesRegex(check_branch_policy.PolicyError, "emergency-hotfix"):
             check_branch_policy.check_pull_request(event)
         event["pull_request"]["labels"] = [{"name": "emergency-hotfix"}]
-        with patch.object(
-            check_branch_policy,
-            "api",
-            return_value=[collaborator("author", "admin")],
-        ):
+        with patch.dict(os.environ, {"WRITE_COLLABORATORS": json.dumps(["author"])}):
             check_branch_policy.check_pull_request(event)
 
     def test_unassociated_protected_branch_push_is_detected(self) -> None:

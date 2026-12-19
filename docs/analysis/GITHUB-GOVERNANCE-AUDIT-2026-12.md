@@ -69,5 +69,6 @@ The current reviewer set is one owner. Native approval counts are set to zero to
 - Branch source and conditional reviewer rules are CI-required checks, not a native branch-source rule. A trusted workflow/branch protection configuration must remain intact.
 - A production deployment cannot be gated until a real deployment target and identity mechanism are selected.
 - GitHub API now reports secret scanning, push protection, vulnerability alerts, and Dependabot security updates enabled for this public repository.
+- Repository variable `GOVERNANCE_WRITE_COLLABORATORS` is set to the observed write-capable collaborator list (`["kliea"]`). Update it when collaborator permissions change; the branch-policy workflow does not receive a token or secret.
 - The frontend audit initially identified Vite 6.4.3, vulnerable `source-map-js`, and vulnerable `semver`; the lockfile was updated to Vite 6.4.6, `source-map-js` 1.3.0, and `semver` 6.3.2 before CI enforcement. The subsequent pnpm audit reports no known vulnerabilities.
 - The backend requirements audit reports eight advisories affecting current ChromaDB 1.5.9 and orjson 3.13.0 resolutions. The published advisory records currently show no fixed versions. CI explicitly allowlists only these eight IDs while failing on new findings; remove the narrow exceptions as soon as upstream fixes become available.

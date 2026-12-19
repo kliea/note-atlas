@@ -10,9 +10,9 @@
 
 ## Reviews and conversations
 
-The current repository has one write-capable collaborator, who is also the only administrator. Requiring a native approving review would prevent that maintainer from merging their own PRs. Native approval counts therefore remain at zero until another reviewer is available; the required `Branch policy` check dynamically requires one approval for staging when possible, and one or two for main according to the available reviewer count. Reviewers must have write access, cannot approve their own PR, and must approve the latest PR head. Re-run the workflow after submitting or dismissing a review. Resolve all review conversations before merge.
+The current repository has one write-capable collaborator, who is also the only administrator. Requiring a native approving review would prevent that maintainer from merging their own PRs. Native approval counts therefore remain at zero until another reviewer is available; the required `Branch policy` check dynamically requires one approval for staging when possible, and one or two for main according to the available reviewer count. The check reads the non-secret repository variable `GOVERNANCE_WRITE_COLLABORATORS`, which must be maintained as a JSON array of actual write-capable GitHub logins. Reviewers cannot approve their own PR and must approve the latest PR head. Re-run the workflow after submitting or dismissing a review. Resolve all review conversations before merge.
 
-When adding collaborators, review this policy and branch protection settings again. CODEOWNERS identifies the actual current owner but is not configured as a mandatory code-owner review.
+When adding or removing collaborators, update `GOVERNANCE_WRITE_COLLABORATORS` and review this policy and branch protection settings again. CODEOWNERS identifies the actual current owner but is not configured as a mandatory code-owner review.
 
 ## PR content
 

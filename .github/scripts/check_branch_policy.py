@@ -18,21 +18,17 @@ BRANCH_NAME = re.compile(
     r"^(feat|fix|refactor|docs|test|chore|hotfix)/"
     r"[a-z0-9][a-z0-9._-]*(?:/[a-z0-9][a-z0-9._-]*)*$"
 )
-WRITE_ROLES = {"admin", "maintain", "write", "push"}
-
-
 class PolicyError(RuntimeError):
     pass
 
 
 def api(path: str) -> Any:
-    token = os.environ.get("GH_TOKEN")
     repository = os.environ["REPOSITORY"]
     request = urllib.request.Request(
         f"https://api.github.com/repos/{repository}/{path}",
         headers={
             "Accept": "application/vnd.github+json",
-            "Authorization": f"Bearer {token}",
+            "User-Agent": "note-atlas-branch-policy",
             "X-GitHub-Api-Version": "2022-11-28",
         },
     )
@@ -107,16 +103,21 @@ def check_pull_request(event: dict[str, Any]) -> None:
     else:
         raise PolicyError(f"Protected PR target {base!r} is not supported.")
 
-    collaborators = api_pages("collaborators")
+    try:
+        collaborators = json.loads(os.environ["WRITE_COLLABORATORS"])
+    except (KeyError, json.JSONDecodeError) as error:
+        raise PolicyError(
+            "Set repository variable GOVERNANCE_WRITE_COLLABORATORS to a JSON array "
+            "of current write-capable collaborator logins."
+        ) from error
+    if not isinstance(collaborators, list) or any(
+        not isinstance(login, str) or not login.strip() for login in collaborators
+    ):
+        raise PolicyError(
+            "GOVERNANCE_WRITE_COLLABORATORS must be a JSON array of non-empty GitHub logins."
+        )
     eligible: set[str] = set()
-    for collaborator in collaborators:
-        permissions = collaborator.get("permissions", {})
-        role = collaborator.get("role_name", "").casefold()
-        if role in WRITE_ROLES or any(
-            permissions.get(permission, False)
-            for permission in ("admin", "maintain", "push")
-        ):
-            eligible.add(collaborator["login"].casefold())
+    eligible.update(login.casefold() for login in collaborators)
     eligible.discard(author)
 
     required = 0
