@@ -52,6 +52,15 @@ The current reviewer set is one owner. Native approval counts are set to zero to
 - Contributor guidance: `AGENTS.md`, `CONTRIBUTING.md`
 - Governance: `docs/governance/`, this audit, and `docs/adr/0004-branch-governance.md`
 
+## Validation results
+
+- Governance helper suite: 12 tests passed, including bad PR routing, hotfix labeling, latest-head/two-review thresholds, solo-maintainer exception, push detection, scope fallback, intentional skips, and commit message validation.
+- Pull request #45 hosted checks: `Branch policy`, `Change scope`, `Commit convention`, `Governance checks`, `Frontend checks`, `Backend checks`, and `CI gate` passed on the latest PR revision.
+- Frontend frozen install, `pnpm audit`, TypeScript check, and production build passed. No known pnpm advisories remained after updating Vite, `source-map-js`, and `semver`.
+- Hosted backend checks passed. Local backend run had 328 passing tests; one pre-existing migration test failed only because it reads this machine's ignored live database. The test passes by skipping when that local-only database is absent, as on a clean GitHub runner.
+- Python dependency audit passed with the eight documented, currently unpatched ChromaDB/orjson advisories allowlisted.
+- Workflow, Dependabot, and issue-template YAML parsed locally; local pre-push simulation blocked a protected-branch target. No destructive operation was tested against `main` or `staging`.
+
 ## Limitations and follow-up
 
 - Billing tier is not visible in the API response; public-repository eligibility is established from GitHub documentation and successful settings calls.
