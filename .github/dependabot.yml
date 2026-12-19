@@ -8,6 +8,14 @@ updates:
     directory: /backend
     schedule:
       interval: weekly
+  - package-ecosystem: pip
+    directory: /lab
+    schedule:
+      interval: weekly
+  - package-ecosystem: pip
+    directory: /docs/video/src
+    schedule:
+      interval: weekly
   - package-ecosystem: github-actions
     directory: /
     schedule:

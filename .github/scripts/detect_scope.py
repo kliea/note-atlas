@@ -10,7 +10,7 @@ from pathlib import PurePosixPath
 
 
 FRONTEND_ROOTS = ("frontend/",)
-BACKEND_ROOTS = ("backend/", "lab/")
+BACKEND_ROOTS = ("backend/", "lab/", "docs/video/src/")
 DOCUMENTATION_ROOTS = ("docs/",)
 DOCUMENTATION_FILES = {"README.md", "CONTEXT.md", "CONTRIBUTING.md", "AGENTS.md"}
 SHARED_PATHS = (".github/", ".githooks/", "scripts/")

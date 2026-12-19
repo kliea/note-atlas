@@ -85,6 +85,19 @@ jobs:
           --ignore-vuln PYSEC-2026-4404
           --ignore-vuln PYSEC-2026-4405
           --ignore-vuln PYSEC-2026-4406
+      - name: Audit lab dependencies
+        run: >-
+          python3 -m pip_audit -r lab/requirements.txt --strict
+          --ignore-vuln PYSEC-2026-311
+          --ignore-vuln PYSEC-2026-3813
+          --ignore-vuln PYSEC-2026-3814
+          --ignore-vuln PYSEC-2026-3815
+          --ignore-vuln PYSEC-2026-4403
+          --ignore-vuln PYSEC-2026-4404
+          --ignore-vuln PYSEC-2026-4405
+          --ignore-vuln PYSEC-2026-4406
+      - name: Audit documentation-video dependencies
+        run: python3 -m pip_audit -r docs/video/src/requirements.txt --strict
       - name: Run backend tests
         working-directory: backend
         run: python3 -m pytest -q

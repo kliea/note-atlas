@@ -62,6 +62,10 @@ class ScopeTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("frontend=true\nbackend=false", output)
 
+        code, output = self.run_scope("docs/video/src/requirements.txt\n")
+        self.assertEqual(code, 0)
+        self.assertIn("frontend=false\nbackend=true", output)
+
         code, output = self.run_scope("docs/governance/BRANCHING-STRATEGY.md\n")
         self.assertEqual(code, 0)
         self.assertIn("frontend=false\nbackend=false", output)
