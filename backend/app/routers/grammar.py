@@ -76,7 +76,7 @@ def lesson(source: Selection):
             scope(source, digest),
         ).fetchone()
     data = (
-        json.loads(row["lesson"])
+        grammar.check_lesson(sentence["text"], json.loads(row["lesson"]))
         if row
         else guarded(lambda: grammar.teach(digest, sentence))
     )
