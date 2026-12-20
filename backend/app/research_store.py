@@ -301,6 +301,8 @@ def create_paper_upload(
         )
         study_id = int(cursor.lastrowid)
         target = pdf_path(study_id)
+        from app.knowledge import register
+        register(conn, pdf_bytes, study_id=study_id)
         target.write_bytes(pdf_bytes)
         conn.execute(
             "UPDATE studies SET pdf_path = ? WHERE id = ?", (target.name, study_id)

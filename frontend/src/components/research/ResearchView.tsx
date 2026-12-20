@@ -1,3 +1,5 @@
+import { useActivePaper } from "../../focus/ActivePaper";
+import { PaperTools } from "../PaperTools";
 import { useCallback, useEffect, useMemo, useState, type DragEvent, type FormEvent, type ReactNode } from "react";
 import {
   addReaderLimitation,
@@ -256,6 +258,8 @@ export function ResearchView({ colorMode, target, onOpenNote }: ResearchViewProp
     setHighlightField(citation.field);
   }, []);
   const [detail, setDetail] = useState<StudyDetail | null>(null);
+  useActivePaper(detail?.state === "paper" && detail.id === selectedId && detail.folder_id === folderId && folderId
+    ? { module: "research", id: detail.id, folder_id: folderId } : undefined, detail?.title);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -851,6 +855,10 @@ export function ResearchView({ colorMode, target, onOpenNote }: ResearchViewProp
                   </button>
                 )}
               </h2>
+            )}
+            {detail.state === "paper" && detail.folder_id && (
+              <PaperTools key={`${detail.id}-${detail.folder_id}`}
+                source={{ module: "research", id: detail.id, folder_id: detail.folder_id }} />
             )}
             <p className="research-muted">
               {byline(detail)} <StudyLinks study={detail} />

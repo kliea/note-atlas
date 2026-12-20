@@ -961,6 +961,7 @@ textarea {
 
 .workspace-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.25rem;
 }
 
@@ -1812,4 +1813,16 @@ textarea {
   background: transparent;
   box-shadow: none;
   color: var(--fg);
+}
+
+@media (max-width: 760px) {
+  .topbar { padding: .65rem; margin: .5rem .8rem 0; gap: .35rem; }
+  .topbar .lede { display: none; }
+  .topbar-tools { min-width: 0; gap: .4rem; }
+  .workspace-tabs { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; padding: .25rem; }
+  .workspace-tabs .nav-btn { padding: .38rem .55rem; font-size: .85rem; }
+  .board-view { padding: .6rem .8rem 1rem; overflow: auto; }
+  .board-toolbar, .board-toolbar-actions { flex-wrap: wrap; gap: .35rem; }
+  .board-hint { min-width: 55%; }
+  .board-toolbar-actions { width: 100%; }
 }

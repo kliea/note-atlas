@@ -55,7 +55,7 @@ export function SimilarityCard({ similarity, manuscript }: { similarity: Similar
       </header>
       <p className="review-muted">
         Share of the Manuscript's words that match a source, word for word or as a close paraphrase. Compared against{" "}
-        {similarity.library_papers} Papers in your library and {similarity.openalex_abstracts} OpenAlex abstracts, not the
+        {similarity.library_papers} library papers included in this check and {similarity.openalex_abstracts} OpenAlex abstracts, not the
         whole web or other students' submissions as Turnitin does. Quotations and the reference list are left out.
       </p>
       {similarity.query.length > 0 && (

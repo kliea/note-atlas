@@ -114,3 +114,8 @@ def manuscript_text(parsed: dict[str, Any]) -> str:
     for section in parsed.get("sections", []):
         blocks.append(f"## {section['head']}\n{section['text']}" if section["head"] else section["text"])
     return "\n\n".join(blocks)
+
+def evidence_sections(parsed: dict[str, Any]) -> list[tuple[str, str]]:
+    return [("Abstract", parsed.get("abstract") or "")] + [
+        (section.get("head") or "", section["text"]) for section in parsed.get("sections", [])
+    ]

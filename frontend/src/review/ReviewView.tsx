@@ -1,3 +1,5 @@
+import { useActivePaper } from "../focus/ActivePaper";
+import { PaperTools } from "../components/PaperTools";
 import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
 import {
   deleteManuscript,
@@ -69,6 +71,7 @@ export function ReviewView() {
   const [manuscripts, setManuscripts] = useState<ManuscriptSummary[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(readSelected);
   const [detail, setDetail] = useState<ManuscriptDetail | null>(null);
+  useActivePaper(detail && detail.id === selectedId ? { module: "review", id: detail.id } : undefined, detail?.title);
   const [sjr, setSjr] = useState<SjrStatus | null>(null);
   const [uploading, setUploading] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -196,7 +199,7 @@ export function ReviewView() {
               onChange={(event) => void upload(event.target.files?.[0])}
             />
           </div>
-          <p className="review-muted">Your own drafts, PDF or Word. They never leave this machine.</p>
+          <p className="review-muted">PDF or Word drafts stay local. Review may send titles and keyphrases to OpenAlex.</p>
           <ul className="review-manuscripts">
             {manuscripts.map((m) => (
               <li key={m.id} className={m.id === selectedId ? "sel" : undefined}>
@@ -240,7 +243,7 @@ export function ReviewView() {
             <div className="review-empty">
               <h2>Review a Manuscript before you submit it</h2>
               <p className="review-muted">
-                Add a PDF or Word draft. Atlas checks its similarity to your library and related work on OpenAlex,
+                Add a PDF or Word draft. Atlas checks its similarity to papers you allow for comparison and related work on OpenAlex,
                 estimates AI writing, suggests Scopus-indexed venues, and has a local model review it as a demanding peer
                 reviewer would.
               </p>
@@ -267,6 +270,7 @@ export function ReviewView() {
                   </button>
                 </div>
               </div>
+              <PaperTools key={detail.id} source={{ module: "review", id: detail.id }} pdf={detail.kind === "pdf"} />
               <JobLine job={detail.job} onRetry={() => void act(retryReview)} />
 
               {report?.similarity && <SimilarityCard similarity={report.similarity} manuscript={detail} />}

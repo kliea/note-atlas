@@ -52,7 +52,17 @@ class ParsedPaper:
 def _text(element: ET.Element | None) -> str:
     if element is None:
         return ""
-    return re.sub(r"\s+", " ", "".join(element.itertext())).strip()
+    # GROBID often emits adjacent sentence tags without whitespace. Keep
+    # inline references attached to their punctuation, but separate sentences.
+    def fragments(node):
+        yield node.text or ""
+        for child in node:
+            if child.tag.endswith("}s"):
+                yield " "
+            yield from fragments(child)
+            yield child.tail or ""
+
+    return re.sub(r"\s+", " ", "".join(fragments(element))).strip()
 
 
 def _person_name(pers: ET.Element) -> str:
@@ -163,3 +173,36 @@ def full_text(tei: str) -> str:
             if child.tag.endswith("listBibl"):
                 parent.remove(child)
     return re.sub(r"\s+", " ", " ".join(text.itertext())).strip()
+
+
+def evidence_sections(xml: str) -> list[tuple[str, str]]:
+    """Preserve TEI reading order and nested headings, including captions and notes."""
+    root = ET.fromstring(xml)
+    result = [("Abstract", _text(root.find(".//t:teiHeader//t:abstract", _NS)))]
+    text = root.find(".//t:text", _NS)
+    if text is None:
+        return result
+
+    def walk(node: ET.Element, heading: str) -> None:
+        parts = [node.text or ""]
+
+        def flush() -> None:
+            body = " ".join(" ".join(parts).split())
+            if body:
+                result.append((heading, body))
+            parts.clear()
+
+        for child in node:
+            tag = child.tag.split("}")[-1]
+            if tag in {"body", "front", "back", "div"}:
+                flush()
+                name = _text(child.find("t:head", _NS))
+                path = " › ".join(filter(None, (heading, name)))
+                walk(child, path)
+            elif tag != "listBibl" and not (tag == "head" and node.tag.endswith("}div")):
+                parts.extend(child.itertext())
+            parts.append(child.tail or "")
+        flush()
+
+    walk(text, "")
+    return result
