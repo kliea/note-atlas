@@ -13,7 +13,7 @@ from app.db import init_db
 from app.research_jobs import resolver as research_resolver
 from app.research_jobs import worker as research_worker
 from app.review.jobs import worker as review_worker
-from app.routers import ask, boards, connections, files, health, llm, notes, points, research, review, search
+from app.routers import progress, focus, learn, grammar, knowledge, ask, boards, connections, files, health, llm, notes, points, research, review, search
 
 load_env()
 
@@ -45,6 +45,11 @@ app.add_middleware(
     allow_headers=["*"],
     expose_headers=["Content-Disposition"],
 )
+app.include_router(knowledge.router)
+app.include_router(progress.router)
+app.include_router(focus.router)
+app.include_router(learn.router)
+app.include_router(grammar.router)
 app.include_router(health.router)
 app.include_router(llm.router)
 app.include_router(boards.router)

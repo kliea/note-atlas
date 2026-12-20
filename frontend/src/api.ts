@@ -736,3 +736,99 @@ export function importSjr(file: File): Promise<SjrStatus> {
   body.append("file", file);
   return requestJson<SjrStatus>("/review/sjr", { method: "POST", body });
 }
+
+export type PaperSource = { module: "research" | "review"; id: number; folder_id?: number };
+export type PaperAnswer = {
+  answer: string | null;
+  citations?: number[];
+  warning?: string;
+  fallback: boolean;
+  passages: { section: string; matched_by: "overview" | "both" | "semantic" | "keyword"; ordinal: number; title: string; citation: number; body: string }[];
+};
+
+function knowledgeRequest<T>(action: string, body: PaperSource) {
+  return requestJson<T>(`/knowledge/${action}`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+}
+
+export const paperStatus = (source: PaperSource) => knowledgeRequest<{ allowed: boolean; papers: { id: number; title: string }[] }>("status", source);
+export const reusePaper = (source: PaperSource) => knowledgeRequest<{ created: boolean; id: number }>("reuse", source);
+export const setComparison = (source: PaperSource, allowed: boolean) =>
+  knowledgeRequest<{ allowed: boolean }>("comparison", Object.assign({}, source, { allowed }));
+export const askPaper = (source: PaperSource, question: string, comparison_id?: number) =>
+  knowledgeRequest<PaperAnswer>("ask", Object.assign({}, source, { question, comparison_id }));
+
+export function grammarRequest<T>(action: "map" | "lesson" | "attempt", source: PaperSource, fields: Record<string, unknown> = {}) {
+  return requestJson<T>(`/grammar/${action}`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...source, ...fields }),
+  });
+}
+
+export type LearnTopic = "methods" | "datasets" | "formulas" | "experiments" | "reproduction";
+export type LearnEntry = {
+  field: string; ordinal: number; quote: string; explanation: string;
+  status: "reported" | "partial" | "blocked"; next_step: string;
+};
+export type LearnGuide = {
+  fields: string[]; passages: { ordinal: number; section: string; body: string }[];
+  entries: LearnEntry[]; rejected: number; generated: boolean; fallback: boolean;
+};
+export function fetchLearnGuide(source: PaperSource, topic: LearnTopic, generate: boolean, signal?: AbortSignal) {
+  return requestJson<LearnGuide>("/learn/guide", {
+    method: "POST", headers: { "Content-Type": "application/json" }, signal,
+    body: JSON.stringify({ ...source, topic, generate }),
+  });
+}
+
+export type FocusSettings = { focus: number; short: number; long: number; frequency: number };
+export type FocusSession = {
+  id: number; linked: number; title: string | null; document: string | null;
+  workspace: string; started_ms: number; planned_ms: number;
+  focused_ms: number | null; outcome: "completed" | "stopped" | null;
+};
+export type FocusClock = FocusSettings & {
+  now: number; revision: number; phase: "idle" | "focus" | "short" | "long"; cycle: number;
+  paused_ms: number | null; deadline: number | null; session: FocusSession | null;
+};
+export type StudyHistory = { count: number; total_ms: number; items: FocusSession[]; more: boolean };
+export type FocusAction = "start" | "pause" | "resume" | "finish" | "skip" | "settings";
+
+export function focusClock(command?: {
+  action: FocusAction; revision: number; workspace: string; source?: PaperSource; settings?: FocusSettings;
+}) {
+  return requestJson<FocusClock>("/focus", command ? {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(command),
+  } : {});
+}
+
+export function focusHistory(before?: number, document?: string) {
+  const query = new URLSearchParams();
+  if (before) query.set("before", String(before));
+  if (document) query.set("document", document);
+  return requestJson<StudyHistory>(`/focus/history?${query}`);
+}
+
+export type Activity = {
+  focus_ms: number; sessions: number; completed: number; quizzes: number;
+  correct: number; writing: number; met: number; unassessed: number;
+};
+export type ProgressPaper = Activity & {
+  digest: string; title: string; aliases: string[]; modules: string[]; source: PaperSource;
+  guides: LearnTopic[]; checked: string[]; evidence: Record<string, string>;
+};
+export type ProgressReport = {
+  today: string; totals: Activity; activity: Record<string, Activity>; unlinked_ms: number;
+  papers: ProgressPaper[]; studied: number; unregistered: number; fields: string[];
+};
+export function fetchProgress(days: string, signal: AbortSignal) {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  return requestJson<ProgressReport>(`/progress?${new URLSearchParams({ days, zone })}`, { signal });
+}
+export function setReproductionCheck(paper: ProgressPaper, field: string, checked: boolean) {
+  return requestJson<{ checked: boolean }>("/progress/checks", {
+    method: "PUT", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...paper.source, digest: paper.digest, field, checked }),
+  });
+}

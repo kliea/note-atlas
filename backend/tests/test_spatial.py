@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import shutil
+from contextlib import closing
 import sqlite3
 from pathlib import Path
 
@@ -40,7 +40,14 @@ def test_patch_note_position_and_style(
 
     patched = client.patch(
         f"/notes/{note_id}",
-        json={"x": 640.5, "y": 410.0, "z": 3, "color": "#c45", "kind": "clip", "pinned": True},
+        json={
+            "x": 640.5,
+            "y": 410.0,
+            "z": 3,
+            "color": "#c45",
+            "kind": "clip",
+            "pinned": True,
+        },
     )
     assert patched.status_code == 200
     body = patched.json()
@@ -62,7 +69,13 @@ def test_patch_title_and_delete_note(
     client = _client(tmp_path, monkeypatch)
     created = client.post(
         "/notes",
-        json={"title": "Draft", "source": "", "raw_text": "hello", "x": 400.0, "y": 300.0},
+        json={
+            "title": "Draft",
+            "source": "",
+            "raw_text": "hello",
+            "x": 400.0,
+            "y": 300.0,
+        },
     ).json()
     assert created["x"] == 400.0
     assert created["y"] == 300.0
@@ -172,7 +185,20 @@ def test_v3_migration_roundtrip_on_copy_of_real_db(
     if not _REAL_DB.is_file():
         pytest.skip("live notes.db is not present")
     copy = tmp_path / "notes.db"
-    shutil.copy2(_REAL_DB, copy)
+    # SQLite backup includes committed WAL pages and never migrates the live DB.
+    with (
+        closing(sqlite3.connect(_REAL_DB.as_uri() + "?mode=ro", uri=True)) as source,
+        closing(sqlite3.connect(copy)) as target,
+    ):
+        source.backup(target)
+        spatial = {"x", "y"}.issubset(
+            {row[1] for row in target.execute("PRAGMA table_info(notes)")}
+        )
+        original_positions = (
+            target.execute("SELECT id,x,y FROM notes ORDER BY id").fetchall()
+            if spatial
+            else None
+        )
     monkeypatch.setenv("DB_PATH", str(copy))
 
     before_notes, before_topics = _note_snapshot(copy)
@@ -192,25 +218,21 @@ def test_v3_migration_roundtrip_on_copy_of_real_db(
         assert 3 in versions
         assert 4 in versions
         assert 5 in versions
-        columns = {
-            str(row["name"]) for row in conn.execute("PRAGMA table_info(notes)")
-        }
+        columns = {str(row["name"]) for row in conn.execute("PRAGMA table_info(notes)")}
         assert "extract_status" in columns
         point_columns = {
             str(row["name"]) for row in conn.execute("PRAGMA table_info(points)")
         }
         assert "context" in point_columns
         assert "context_status" in point_columns
-        positions = conn.execute(
-            "SELECT id, x, y FROM notes ORDER BY id"
-        ).fetchall()
-        seen: set[tuple[float, float]] = set()
-        for row in positions:
-            assert row["x"] is not None and row["y"] is not None
-            assert (float(row["x"]), float(row["y"])) != (0.0, 0.0)
-            pair = (float(row["x"]), float(row["y"]))
-            assert pair not in seen
-            seen.add(pair)
+        positions = conn.execute("SELECT id, x, y FROM notes ORDER BY id").fetchall()
+        if original_positions is not None:
+            # Existing hand-positioned notes may overlap, even on one Board.
+            assert [tuple(row) for row in positions] == original_positions
+        else:
+            assert [tuple(row)[1:] for row in positions] == [
+                grid_position(i) for i in range(len(positions))
+            ]
         tables = {
             str(row[0])
             for row in conn.execute(
@@ -230,7 +252,9 @@ def test_v3_migration_roundtrip_on_copy_of_real_db(
         names = {str(row[1]) for row in probe.execute("PRAGMA table_info(notes)")}
         assert "x" not in names
         assert "extract_status" not in names
-        point_names = {str(row[1]) for row in probe.execute("PRAGMA table_info(points)")}
+        point_names = {
+            str(row[1]) for row in probe.execute("PRAGMA table_info(points)")
+        }
         assert "context" not in point_names
         assert "context_status" not in point_names
         tables = {
@@ -249,7 +273,12 @@ def test_v3_migration_roundtrip_on_copy_of_real_db(
     assert restored_topics == before_topics
     conn = get_connection()
     try:
-        row = conn.execute("SELECT x, y FROM notes ORDER BY id LIMIT 1").fetchone()
-        assert (float(row["x"]), float(row["y"])) != (0.0, 0.0)
+        # Starting from v2, every restored note must receive a distinct grid cell.
+        restored = [
+            tuple(row) for row in conn.execute("SELECT x,y FROM notes ORDER BY id")
+        ]
+        assert restored == [grid_position(i) for i in range(len(restored))]
+        assert len(set(restored)) == len(restored)
+        assert (0.0, 0.0) not in restored
     finally:
         conn.close()

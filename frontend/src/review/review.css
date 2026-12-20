@@ -386,3 +386,14 @@
   align-items: flex-start;
   gap: 0.3rem;
 }
+
+@media (max-width: 760px) {
+  .review {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(9rem, 32%) minmax(0, 1fr);
+    margin: .7rem .8rem 1rem;
+  }
+  .review-side, .review-main { min-width: 0; padding: .85rem; }
+  .review-header, .review-header .review-row { flex-wrap: wrap; }
+  .review-header > div { min-width: 0; overflow-wrap: anywhere; }
+}

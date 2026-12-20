@@ -131,10 +131,12 @@ def _load_sqlite_vec(conn: sqlite3.Connection) -> None:
 
 
 def migrate(conn: sqlite3.Connection | None = None) -> None:
-    """Apply pending schema versions (1 notes, 2 chunks, 3 space, 4 extract_status, 5 point context, 6 research track, 7 scholarly resolution, 8 Siblings and Ancestors, 9 notes sent from a Paper, 10 Research Track Ask index, 11 Semantic Scholar ids, 12 Files pipeline, 13 Boards, 14 framework summary and figures, 15 Review workspace, 16 Research folders, 17 a renamed Paper title, 18 every figure in a Paper, 19 every table in a Paper)."""
+    """Apply pending schema versions (1 notes, 2 chunks, 3 space, 4 extract_status, 5 point context, 6 research track, 7 scholarly resolution, 8 Siblings and Ancestors, 9 notes sent from a Paper, 10 Research Track Ask index, 11 Semantic Scholar ids, 12 Files pipeline, 13 Boards, 14 framework summary and figures, 15 Review workspace, 16 Research folders, 17 a renamed Paper title, 18 every figure in a Paper, 19 every table in a Paper, 20 shared paper versions and passages, 21 section and embedding cache, 22 Grammar, 23 Learn guides, 24 focus sessions, 25 reproduction checks)."""
     owns_connection = conn is None
     if conn is None:
         conn = get_connection()
+    # SQLite otherwise autocommits initial DDL before the version marker.
+    conn.execute("SAVEPOINT atlas_schema")
     try:
         conn.execute(
             "CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY)"
@@ -205,19 +207,49 @@ def migrate(conn: sqlite3.Connection | None = None) -> None:
         if 19 not in applied:
             _migrate_v19(conn)
             conn.execute("INSERT INTO schema_migrations (version) VALUES (19)")
-        conn.commit()
+        if 20 not in applied:
+            from app import knowledge
+            knowledge.migrate(conn)
+            conn.execute("INSERT INTO schema_migrations VALUES (20)")
+        if 21 not in applied:
+            from app import paper_search
+            paper_search.migrate(conn)
+            conn.execute("INSERT INTO schema_migrations VALUES (21)")
+        if 22 not in applied:
+            from app import grammar
+            grammar.migrate(conn)
+            conn.execute("INSERT INTO schema_migrations VALUES (22)")
+        if 23 not in applied:
+            from app import learn
+            learn.migrate(conn)
+            conn.execute("INSERT INTO schema_migrations VALUES (23)")
+        if 24 not in applied:
+            from app.routers import focus
+            focus.migrate(conn)
+            conn.execute("INSERT INTO schema_migrations VALUES (24)")
+        if 25 not in applied:
+            from app.routers import progress
+            progress.migrate(conn)
+            conn.execute("INSERT INTO schema_migrations VALUES (25)")
+        conn.execute("RELEASE atlas_schema")
+    except Exception:
+        conn.execute("ROLLBACK TO atlas_schema")
+        conn.execute("RELEASE atlas_schema")
+        raise
     finally:
         if owns_connection:
             conn.close()
 
 
 def migrate_down(target_version: int, conn: sqlite3.Connection | None = None) -> None:
-    """Roll schema back to target_version. v19 drops a Paper's table list; v18 drops a Paper's figure list; v17 drops a renamed Paper title; v16 drops Research folders; v15 drops the Review workspace; v14 drops the framework summary and figure captions; v13 drops Boards; v12 drops the Files pipeline tables; v11 drops Semantic Scholar ids; v10 drops the Research Ask index; v9 drops note → Paper links; v8 drops Siblings and Ancestors; v7 drops scholarly resolution; v6 drops the research track; v5 drops point context; v4 drops extract_status; v3 drops space."""
+    """Roll schema back to target_version. v25 drops reproduction checks; v24 drops focus settings and history; v23 drops Learn guides; v22 drops Grammar lessons and attempts; v21 drops section and vector metadata; v20 drops shared paper links, grants and passages; v19 drops a Paper's table list; v18 drops a Paper's figure list; v17 drops a renamed Paper title; v16 drops Research folders; v15 drops the Review workspace; v14 drops the framework summary and figure captions; v13 drops Boards; v12 drops the Files pipeline tables; v11 drops Semantic Scholar ids; v10 drops the Research Ask index; v9 drops note → Paper links; v8 drops Siblings and Ancestors; v7 drops scholarly resolution; v6 drops the research track; v5 drops point context; v4 drops extract_status; v3 drops space."""
     if target_version < 2:
         raise ValueError("cannot roll back below schema version 2 (chunks + sqlite-vec)")
     owns_connection = conn is None
     if conn is None:
         conn = get_connection()
+    # SQLite otherwise autocommits initial DDL before the version marker.
+    conn.execute("SAVEPOINT atlas_schema")
     try:
         applied = _applied_versions(conn)
         current = max(applied) if applied else 0
@@ -225,6 +257,29 @@ def migrate_down(target_version: int, conn: sqlite3.Connection | None = None) ->
             raise ValueError(
                 f"target version {target_version} is ahead of applied {current}"
             )
+        if 25 in applied and target_version < 25:
+            conn.execute("DROP TABLE reproduction_checks")
+            conn.execute("DELETE FROM schema_migrations WHERE version=25")
+        if 24 in applied and target_version < 24:
+            conn.execute("DROP TABLE focus_clock")
+            conn.execute("DROP TABLE focus_sessions")
+            conn.execute("DELETE FROM schema_migrations WHERE version=24")
+        if 23 in applied and target_version < 23:
+            conn.execute("DROP TABLE learn_guides")
+            conn.execute("DELETE FROM schema_migrations WHERE version=23")
+        if 22 in applied and target_version < 22:
+            conn.execute("DROP TABLE grammar_attempts")
+            conn.execute("DROP TABLE grammar_lessons")
+            conn.execute("DELETE FROM schema_migrations WHERE version=22")
+        if 21 in applied and target_version < 21:
+            conn.execute("DROP TABLE passage_details")
+            conn.execute("DELETE FROM schema_migrations WHERE version=21")
+        if 20 in applied and target_version < 20:
+            conn.execute("DROP TRIGGER unlink_lead")
+            conn.execute("DROP TABLE document_links")
+            conn.execute("DROP TABLE passages")
+            conn.execute("DROP TABLE documents")
+            conn.execute("DELETE FROM schema_migrations WHERE version=20")
         if 19 in applied and target_version < 19:
             _downgrade_v19(conn)
             conn.execute("DELETE FROM schema_migrations WHERE version = 19")
@@ -276,7 +331,11 @@ def migrate_down(target_version: int, conn: sqlite3.Connection | None = None) ->
         if 3 in applied and target_version < 3:
             _downgrade_v3(conn)
             conn.execute("DELETE FROM schema_migrations WHERE version = 3")
-        conn.commit()
+        conn.execute("RELEASE atlas_schema")
+    except Exception:
+        conn.execute("ROLLBACK TO atlas_schema")
+        conn.execute("RELEASE atlas_schema")
+        raise
     finally:
         if owns_connection:
             conn.close()

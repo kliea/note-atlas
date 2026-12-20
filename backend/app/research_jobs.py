@@ -33,7 +33,8 @@ from app import (
 )
 from app.config import ollama_model
 from app.works import BudgetExhausted
-from app.tei import body_text, full_text, parse_tei
+from app import knowledge
+from app.tei import evidence_sections, body_text, full_text, parse_tei
 
 log = logging.getLogger(__name__)
 
@@ -53,10 +54,12 @@ def _step_parse(study_id: int) -> None:
         log.warning("GROBID unavailable for study %s, using text only: %s", study_id, exc)
         text = "\n\n".join(page.extract_text() or "" for page in PdfReader(BytesIO(pdf_bytes)).pages)
         pdf.with_suffix(".txt").write_text(text, encoding="utf-8")
+        knowledge.ingest("research", study_id, text)
         research_store.apply_text_only(study_id)
         _queue_resolution(study_id)
         return
     pdf.with_suffix(".tei.xml").write_text(tei, encoding="utf-8")
+    knowledge.ingest("research", study_id, "", sections=evidence_sections(tei))
     research_store.apply_parse(study_id, parsed)
     _queue_resolution(study_id)
 

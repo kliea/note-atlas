@@ -10,10 +10,15 @@ import {
   patchBoard,
   setActiveBoard,
 } from "./api";
+import { PaperContext, type ActivePaper } from "./focus/ActivePaper";
+import { Pomodoro } from "./focus/Pomodoro";
 import { BoardSwitcher } from "./components/BoardSwitcher";
 import { BoardView } from "./components/BoardView";
 import { ResearchView, type ResearchTarget } from "./components/research/ResearchView";
 import { FilesView } from "./files/FilesView";
+import { ProgressView } from "./progress/ProgressView";
+import { LearnView } from "./learn/LearnView";
+import { GrammarView } from "./grammar/GrammarView";
 import { ReviewView } from "./review/ReviewView";
 import { FlowField } from "./components/FlowField";
 import { StatusPills } from "./components/StatusPills";
@@ -21,13 +26,16 @@ import { ThemeToggle } from "./components/ThemeToggle";
 import { useTheme } from "./hooks/useTheme";
 import type { Board, PillState } from "./types";
 
-type Workspace = "board" | "research" | "files" | "review";
+type Workspace = "board" | "research" | "files" | "review" | "grammar" | "learn" | "progress";
 
 const WORKSPACE_LABELS: Record<Workspace, string> = {
   board: "Canvas",
   research: "Research",
   files: "Files",
   review: "Review",
+  grammar: "Grammar",
+  learn: "Learn",
+  progress: "Progress",
 };
 
 // ?board=<slug> names the Board; without it, open the one used last.
@@ -47,7 +55,7 @@ function writeBoardSlug(board: Board): void {
 
 function readWorkspace(): Workspace {
   const view = new URLSearchParams(window.location.search).get("view");
-  return view === "research" || view === "files" || view === "review" ? view : "board";
+  return view === "research" || view === "files" || view === "review" || view === "grammar" || view === "learn" || view === "progress" ? view : "board";
 }
 
 export default function App() {
@@ -55,6 +63,7 @@ export default function App() {
   const [backend, setBackend] = useState<PillState>("loading");
   const [model, setModel] = useState<PillState>("loading");
   const [modelName, setModelName] = useState<string | null>(null);
+  const [paper, setPaper] = useState<ActivePaper | null>(null);
   const [workspace, setWorkspace] = useState<Workspace>(readWorkspace);
   // Cross-links between a sent Claim and its board note; read once when the workspace mounts.
   const [researchTarget, setResearchTarget] = useState<ResearchTarget | null>(null);
@@ -175,7 +184,7 @@ export default function App() {
           <p className="lede muted">A spatial notebook that extracts and links in the background.</p>
         </div>
         <div className="topbar-tools">
-          {workspace !== "research" ? (
+          {workspace !== "research" && workspace !== "grammar" && workspace !== "learn" && workspace !== "progress" ? (
             <BoardSwitcher
               boards={boards}
               current={currentBoard}
@@ -186,7 +195,7 @@ export default function App() {
             />
           ) : null}
           <div className="workspace-tabs" role="tablist" aria-label="Workspace">
-            {(["board", "research", "files", "review"] as const).map((name) => (
+            {(["board", "research", "files", "review", "grammar", "learn", "progress"] as const).map((name) => (
               <button
                 key={name}
                 type="button"
@@ -203,7 +212,14 @@ export default function App() {
           <StatusPills backend={backend} model={model} modelName={modelName} />
         </div>
       </header>
-      {workspace === "review" ? (
+      <PaperContext.Provider value={setPaper}>
+      {workspace === "progress" ? (
+        <ProgressView />
+      ) : workspace === "learn" ? (
+        <LearnView />
+      ) : workspace === "grammar" ? (
+        <GrammarView />
+      ) : workspace === "review" ? (
         <ReviewView />
       ) : workspace === "files" ? (
         <FilesView />
@@ -217,7 +233,9 @@ export default function App() {
           onOpenStudy={openStudy}
         />
       ) : null}
+      </PaperContext.Provider>
       </div>
+      <Pomodoro paper={paper} workspace={workspace} />
     </div>
   );
 }
