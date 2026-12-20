@@ -8,6 +8,15 @@
 - The only alternate `main` source is `hotfix/*` with the `emergency-hotfix` label.
 - Feature PRs to `main`, unknown branch families, and unsupported targets fail the branch-policy check.
 
+## Dependabot updates
+
+A same-repository `dependabot/*` PR to `staging` may use the standard
+`Bump <package> from <old> to <new>` title and commit format when GitHub
+identifies the PR author as the `dependabot[bot]` Bot. Review and CI requirements
+still apply. Update the branch before approving the latest head. Squash with a
+Conventional Commit subject such as `chore(deps): update vite to 6.4.6` so the
+protected branch and subsequent release retain conventional history.
+
 ## Reviews and conversations
 
 The current repository has one write-capable collaborator, who is also the only administrator. Requiring a native approving review would prevent that maintainer from merging their own PRs. Native approval counts therefore remain at zero until another reviewer is available; the required `Branch policy` check dynamically requires one approval for staging when possible, and one or two for main according to the available reviewer count. The check reads the non-secret repository variable `GOVERNANCE_WRITE_COLLABORATORS`, which must be maintained as a JSON array of actual write-capable GitHub logins. Reviewers cannot approve their own PR and must approve the latest PR head. Re-run the workflow after submitting or dismissing a review. Resolve all review conversations before merge.
@@ -16,7 +25,7 @@ When adding or removing collaborators, update `GOVERNANCE_WRITE_COLLABORATORS` a
 
 ## PR content
 
-Every PR title and commit subject must use Conventional Commits (for example, `feat(client): add application form`). Every PR should complete the repository PR template: motivation, related issue, scope/modules, test evidence, security impact, breaking changes, UI screenshots, reviewer checklist, and deployment considerations. Keep secrets and personal information out of PR descriptions, screenshots, logs, and issue reports.
+Except for the Dependabot format above, every PR title and commit subject must use Conventional Commits (for example, `feat(client): add application form`). Every PR should complete the repository PR template: motivation, related issue, scope/modules, test evidence, security impact, breaking changes, UI screenshots, reviewer checklist, and deployment considerations. Keep secrets and personal information out of PR descriptions, screenshots, logs, and issue reports.
 
 ## Control classification
 

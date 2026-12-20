@@ -116,10 +116,11 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PYTHONPATH: .github/scripts
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: |
-          python3 scripts/validate_commit_messages.py --subject "$PR_TITLE"
-          python3 scripts/validate_commit_messages.py --range "$BASE_SHA...$HEAD_SHA"
+          python3 scripts/validate_commit_messages.py --pull-request-event "$GITHUB_EVENT_PATH" --subject "$PR_TITLE"
+          python3 scripts/validate_commit_messages.py --pull-request-event "$GITHUB_EVENT_PATH" --range "$BASE_SHA..$HEAD_SHA"
       - name: Validate pushed commit titles
         if: github.event_name == 'push'
         env:

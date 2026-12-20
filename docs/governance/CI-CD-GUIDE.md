@@ -43,3 +43,9 @@ No deploy scripts, GitHub environments, deployment records, hosting configuratio
 If a hosting target is introduced, implement a separate deployment workflow that downloads/builds an immutable artifact for the exact commit, verifies `CI gate` for that SHA, uses separate staging/production environments, and uses OIDC/workload identity instead of long-lived credentials where the provider supports it. Configure production environment reviewers and deployment branch restrictions, and enforce artifact eligibility in the hosting platform. A GitHub workflow alone cannot protect infrastructure that accepts an unverified artifact through another credential path.
 
 Until then, recovery is a reviewed forward-fix PR. Do not automatically reset, force-push, or destructively roll back `main` or `staging`.
+
+## Dependency checks
+
+The commit check validates the PR title and non-merge commits unique to the
+head branch. It shares the [Dependabot eligibility rules](PULL-REQUEST-POLICY.md#dependabot-updates)
+with branch policy. Push checks and local hooks still require Conventional Commits.

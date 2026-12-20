@@ -220,5 +220,40 @@ class CommitConventionTests(unittest.TestCase):
         self.assertFalse(SUBJECT.fullmatch("Release to production"))
 
 
+class DependabotTests(unittest.TestCase):
+    def setUp(self):
+        self.pr = pull_request(head="dependabot/npm_and_yarn/frontend/vite-6.4.6",
+                               author="dependabot[bot]")
+        self.pr["user"]["type"] = "Bot"
+        for side in ("head", "base"):
+            self.pr[side]["repo"] = {"id": 1}
+        self.pr["merged_at"] = "2026-12-20"
+
+    def test_bot_still_requires_review(self):
+        self.assertTrue(check_branch_policy.valid_merged_pr(self.pr, "staging"))
+        with patch.dict(os.environ, WRITE_COLLABORATORS='["owner"]'), \
+             patch.object(check_branch_policy, "api_pages", return_value=[]) as reviews:
+            with self.assertRaises(check_branch_policy.PolicyError):
+                check_branch_policy.check_pull_request({"pull_request": self.pr})
+            reviews.assert_called_once()
+
+    def test_untrusted_metadata(self):
+        for side, key, value in [
+            ("user", "login", "other[bot]"), ("user", "type", "User"),
+            ("head", "repo", {"id": 2}), ("head", "repo", None),
+            ("head", "ref", "feat/update"), ("base", "ref", "main"),
+        ]:
+            with self.subTest(key=key, value=value), patch.dict(self.pr[side], {key: value}):
+                self.assertFalse(check_branch_policy.is_dependabot_update(self.pr))
+
+    def test_subject_exception(self):
+        from scripts.validate_commit_messages import valid_subject
+
+        bump = "Bump vite from 6.4.3 to 6.4.6 in /frontend"
+        self.assertTrue(valid_subject(bump, True))
+        self.assertFalse(valid_subject(bump))
+        self.assertFalse(valid_subject("unrelated change", True))
+
+
 if __name__ == "__main__":
     unittest.main()

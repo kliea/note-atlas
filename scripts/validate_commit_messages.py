@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import subprocess
 import sys
@@ -16,12 +17,25 @@ SUBJECT = re.compile(
 )
 
 
+def valid_subject(subject: str, dependabot: bool = False) -> bool:
+    return bool(SUBJECT.fullmatch(subject)) or (
+        dependabot and bool(re.fullmatch(r"Bump .+ from .+ to .+", subject))
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--range", dest="commit_range")
     parser.add_argument("--file", type=Path)
     parser.add_argument("--subject")
+    parser.add_argument("--pull-request-event", type=Path)
     args = parser.parse_args()
+    dependabot = False
+    if args.pull_request_event:
+        from check_branch_policy import is_dependabot_update
+
+        event = json.loads(args.pull_request_event.read_text(encoding="utf-8"))
+        dependabot = is_dependabot_update(event["pull_request"])
     supplied = sum(bool(value) for value in (args.commit_range, args.file, args.subject))
     if supplied != 1:
         parser.error("provide exactly one of --range, --file, or --subject")
@@ -43,7 +57,7 @@ def main() -> int:
             return 2
         subjects = result.stdout.splitlines()
 
-    invalid = [subject for subject in subjects if not SUBJECT.fullmatch(subject)]
+    invalid = [subject for subject in subjects if not valid_subject(subject, dependabot)]
     if invalid:
         for subject in invalid:
             print(f"Invalid Conventional Commit subject: {subject}", file=sys.stderr)
