@@ -18,6 +18,24 @@ BRANCH_NAME = re.compile(
     r"^(feat|fix|refactor|docs|test|chore|hotfix)/"
     r"[a-z0-9][a-z0-9._-]*(?:/[a-z0-9][a-z0-9._-]*)*$"
 )
+
+
+def is_dependabot_update(pr: dict[str, Any]) -> bool:
+    """Trust GitHub PR metadata, independent of who requested a rerun."""
+    user = pr.get("user") or {}
+    head = pr.get("head") or {}
+    base = pr.get("base") or {}
+    repo_id = (base.get("repo") or {}).get("id")
+    return (
+        user.get("login") == "dependabot[bot]"
+        and user.get("type") == "Bot"
+        and base.get("ref") == "staging"
+        and bool(repo_id)
+        and (head.get("repo") or {}).get("id") == repo_id
+        and bool(re.fullmatch(r"dependabot/.+", head.get("ref", "")))
+    )
+
+
 class PolicyError(RuntimeError):
     pass
 
@@ -58,7 +76,7 @@ def valid_merged_pr(pr: dict[str, Any], branch: str) -> bool:
         return False
     source = pr.get("head", {}).get("ref", "")
     if branch == "staging":
-        return bool(BRANCH_NAME.fullmatch(source))
+        return bool(BRANCH_NAME.fullmatch(source)) or is_dependabot_update(pr)
     if source == "staging":
         return True
     labels = {label.get("name", "").casefold() for label in pr.get("labels", [])}
@@ -81,7 +99,7 @@ def check_pull_request(event: dict[str, Any]) -> None:
     labels = {item["name"].casefold() for item in pull.get("labels", [])}
 
     if base == "staging":
-        if not BRANCH_NAME.fullmatch(head):
+        if not BRANCH_NAME.fullmatch(head) and not is_dependabot_update(pull):
             raise PolicyError(
                 f"PR #{number} cannot merge {head!r} into staging; use a named "
                 "feat/fix/refactor/docs/test/chore/hotfix branch."
