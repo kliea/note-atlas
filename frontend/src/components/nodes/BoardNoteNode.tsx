@@ -138,7 +138,11 @@ export function BoardNoteNode({ id, data, selected }: NodeProps<BoardNoteNode>) 
           }}
           onDoubleClick={(event) => event.stopPropagation()}
         >
-          📄 {data.studyTitle ?? "Paper"}
+          <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 1.75h5L12.25 5v9.25H4z" />
+            <path d="M9 1.75V5h3.25" />
+          </svg>
+          <span>{data.studyTitle ?? "Paper"}</span>
         </button>
       ) : null}
       <h3>{first || data.title || "Untitled"}</h3>

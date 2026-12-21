@@ -1129,7 +1129,7 @@ function ExtractionFigure({
     <div className="research-field">
       <dt>{role === "framework" ? "Framework figure" : "Results figure"}</dt>
       <dd>
-        <img className="research-figure" src={studyFigureUrl(studyId, role)} alt={caption} />
+        <img className="research-figure" src={studyFigureUrl(studyId, role)} alt={caption} loading="lazy" decoding="async" />
         <span className="research-figure-caption">{caption}</span>
       </dd>
     </div>
@@ -1150,7 +1150,7 @@ function VisualList({
     <div className="research-figures">
       {items.map((item) => (
         <figure key={item.number} className="research-figure-block">
-          <img className="research-figure" src={src(studyId, item.number)} alt={item.caption} />
+          <img className="research-figure" src={src(studyId, item.number)} alt={item.caption} loading="lazy" decoding="async" />
           <figcaption className="research-figure-caption">{item.caption}</figcaption>
         </figure>
       ))}
