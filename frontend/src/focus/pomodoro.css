@@ -9,8 +9,9 @@
 .pomo-dot { width:8px; height:8px; border-radius:50%; background:var(--accent); }
 .pomodoro[data-phase=short] .pomo-dot,.pomodoro[data-phase=long] .pomo-dot { background:var(--soft-green); }
 .pomo-body { padding:0 var(--space-4) var(--space-4); overflow-wrap:anywhere; }
-.pomodoro nav { justify-content:space-between; margin-bottom:var(--space-4); }
-.pomodoro nav button { text-transform:capitalize; border-radius:var(--radius-md); }
+/* Buttons share the row with no gaps, so hover never drops between them. */
+.pomodoro nav { gap:0; margin-bottom:var(--space-4); }
+.pomodoro nav button { flex:1; text-transform:capitalize; border-radius:var(--radius-md); }
 .pomodoro nav button[aria-pressed=true],.pomodoro button:not(.btn,.btn-ghost):hover { background:var(--selected); color:var(--accent); }
 .pomo-title { display:block; margin:var(--space-1) 0; line-height:var(--leading-snug); }
 .pomo-time { font-size:var(--text-3xl); letter-spacing:-.035em; text-align:center; font-weight:600; margin:var(--space-2) auto; }
