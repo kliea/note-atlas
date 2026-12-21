@@ -42,7 +42,7 @@
 
 .files-title {
   margin: 0;
-  font-size: 1.2rem;
+  font-size: var(--text-lg);
   text-transform: none;
   letter-spacing: 0;
   color: var(--fg);
@@ -108,7 +108,7 @@
   padding: 0;
   color: var(--accent);
   font: inherit;
-  font-size: 0.82rem;
+  font-size: var(--text-sm);
   cursor: pointer;
 }
 
@@ -122,7 +122,7 @@
 
 .files-muted {
   color: var(--muted);
-  font-size: 0.88rem;
+  font-size: var(--text-sm);
 }
 
 .files-notice {
@@ -130,7 +130,7 @@
   border-radius: 0.4rem;
   background: var(--wait);
   color: var(--wait-fg);
-  font-size: 0.88rem;
+  font-size: var(--text-sm);
 }
 
 .files-error {
@@ -138,13 +138,13 @@
   border-radius: 0.4rem;
   background: var(--err);
   color: var(--err-fg);
-  font-size: 0.88rem;
+  font-size: var(--text-sm);
 }
 
 .files-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
   margin-top: 0.6rem;
 }
 
@@ -174,7 +174,7 @@
 
 .files-badge {
   display: inline-block;
-  font-size: 0.72rem;
+  font-size: var(--text-xs);
   padding: 0.05rem 0.45rem;
   border-radius: 999px;
   border: 1px solid var(--line);
@@ -221,7 +221,7 @@
 .files-row-error {
   margin-top: 0.2rem;
   color: var(--err-fg);
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
 }
 
 .files-preview-row td {
@@ -244,7 +244,7 @@
 
 .files-chunk-meta {
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
   margin-bottom: 0.2rem;
 }
@@ -255,8 +255,8 @@
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  font-size: 0.8rem;
-  line-height: 1.4;
+  font-size: var(--text-xs);
+  line-height: var(--leading-snug);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   max-height: 12rem;
@@ -274,7 +274,7 @@
 
 .files-heading {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   text-transform: uppercase;
   letter-spacing: 0.03em;
   color: var(--muted);
@@ -282,7 +282,7 @@
 
 .files-subheading {
   margin: 0.6rem 0 0.3rem;
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
   color: var(--muted);
   font-weight: 600;
 }
@@ -295,7 +295,7 @@
 
 .files-scope {
   gap: 1rem;
-  font-size: 0.88rem;
+  font-size: var(--text-sm);
 }
 
 .files-scope label {
@@ -323,13 +323,13 @@
 .files-answer-text {
   margin: 0 0 0.4rem;
   white-space: pre-wrap;
-  line-height: 1.5;
+  line-height: var(--leading-body);
   overflow-wrap: anywhere;
 }
 
 .files-source summary {
   cursor: pointer;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   padding: 0.2rem 0;
   overflow-wrap: anywhere;
 }
@@ -353,12 +353,12 @@
 
 .files-history .files-muted {
   margin: 0 0 0.3rem;
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
 }
 
 .files-encoding {
   margin-left: 0.45rem;
-  font-size: 0.72rem;
+  font-size: var(--text-xs);
   color: var(--muted);
   text-transform: uppercase;
   letter-spacing: 0.02em;
@@ -366,7 +366,7 @@
 
 .files-sources {
   margin: 0 0 0.4rem;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   color: var(--muted);
   overflow-wrap: anywhere;
 }
@@ -376,7 +376,7 @@
 }
 
 .files-model {
-  font-size: 0.88rem;
+  font-size: var(--text-sm);
   flex-wrap: wrap;
 }
 

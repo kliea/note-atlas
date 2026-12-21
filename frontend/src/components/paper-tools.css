@@ -2,8 +2,8 @@
   border-block: 1px solid color-mix(in srgb, currentColor 16%, transparent);
   padding: .7rem 0;
   margin-block: .75rem;
-  font-size: .875rem;
-  line-height: 1.5;
+  font-size: var(--text-sm);
+  line-height: var(--leading-body);
   overflow-wrap: anywhere;
 }
 .paper-tools summary { cursor: pointer; font-weight: 600; }

@@ -1,5 +1,6 @@
 import { useActivePaper } from "../focus/ActivePaper";
 import { PaperTools } from "../components/PaperTools";
+import { MiddleTruncate } from "../components/MiddleTruncate";
 import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
 import {
   deleteManuscript,
@@ -257,7 +258,7 @@ export function ReviewView() {
                 <div>
                   <h2 className="review-title">{detail.title}</h2>
                   <p className="review-muted">
-                    {detail.filename} · {detail.word_count.toLocaleString()} words
+                    <MiddleTruncate value={detail.filename} max={40} /> · {detail.word_count.toLocaleString()} words
                     {report ? ` · report from ${new Date(report.created_at).toLocaleString()}` : ""}
                   </p>
                 </div>

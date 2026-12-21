@@ -46,6 +46,7 @@
   --text-lg: 1.25rem;
   --text-xl: 1.5rem;
   --text-2xl: 2rem;
+  --text-3xl: 3rem; /* display numerals only, such as the focus timer */
   --leading-tight: 1.1; /* headlines */
   --leading-snug: 1.3; /* subheadings */
   --leading-body: 1.6; /* body and UI text */
@@ -184,6 +185,40 @@ html[data-theme="dark"] {
 
 * {
   box-sizing: border-box;
+}
+
+/* Type defaults: line height shrinks as size grows; fix lone last words. */
+body {
+  font-size: var(--text-base);
+  line-height: var(--leading-body);
+}
+
+h1,
+h2,
+h3,
+h4 {
+  line-height: var(--leading-snug);
+  text-wrap: balance;
+}
+
+h1 {
+  line-height: var(--leading-tight);
+}
+
+p,
+li,
+blockquote,
+figcaption {
+  text-wrap: pretty;
+}
+
+/* Paths, file names and IDs: cut in the middle; the full value is in title. */
+.mid-trunc {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  vertical-align: bottom;
+  white-space: nowrap;
 }
 
 :focus-visible {
@@ -409,14 +444,14 @@ body {
 
 h1 {
   margin: 0 0 0.2rem;
-  font-size: 1.35rem;
+  font-size: var(--text-lg);
   font-weight: 600;
   color: var(--fg);
 }
 
 h2 {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: var(--text-base);
   font-weight: 600;
   letter-spacing: 0.02em;
   text-transform: uppercase;
@@ -426,7 +461,7 @@ h2 {
 .lede {
   margin: 0;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
 }
 
 .topbar-tools {
@@ -493,7 +528,7 @@ textarea {
 
 textarea {
   resize: vertical;
-  line-height: 1.45;
+  line-height: var(--leading-body);
   min-height: 3rem;
 }
 
@@ -525,7 +560,7 @@ textarea {
 .board-count {
   margin: 0;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
   padding-bottom: 0.45rem;
 }
 
@@ -548,7 +583,7 @@ textarea {
 .board-hint {
   margin: 0;
   flex: 1;
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   color: var(--muted);
 }
 
@@ -576,7 +611,7 @@ textarea {
 .board-placeholder {
   margin: 0;
   color: var(--soft-text);
-  font-size: 0.95rem;
+  font-size: var(--text-base);
 }
 
 .board-placeholder-overlay {
@@ -599,7 +634,7 @@ textarea {
   border-style: dashed;
   color: var(--soft-muted);
   font: inherit;
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
   letter-spacing: 0.02em;
   text-align: left;
   cursor: pointer;
@@ -622,7 +657,7 @@ textarea {
 
 .board-ask-scope {
   margin: 0 0 0.3rem;
-  font-size: 0.7rem;
+  font-size: var(--text-xs);
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--muted);
@@ -636,7 +671,7 @@ textarea {
   resize: none;
   min-height: 0;
   font: inherit;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
 }
 
 .board-ask-actions {
@@ -664,8 +699,8 @@ textarea {
   background: transparent;
   color: var(--fg);
   font: inherit;
-  font-size: 0.92rem;
-  line-height: 1.35;
+  font-size: var(--text-sm);
+  line-height: var(--leading-snug);
 }
 
 .board-note-editor:focus {
@@ -674,9 +709,9 @@ textarea {
 
 .board-note-preview {
   margin: 0.3rem 0 0;
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
   color: var(--muted);
-  line-height: 1.35;
+  line-height: var(--leading-snug);
 }
 
 .board-note.thinking {
@@ -738,9 +773,9 @@ textarea {
 }
 
 .board-note-point-text {
-  font-size: 0.72rem;
+  font-size: var(--text-xs);
   color: var(--muted);
-  line-height: 1.3;
+  line-height: var(--leading-snug);
 }
 
 .board-note-point-text::before {
@@ -761,7 +796,7 @@ textarea {
   padding: 0.05rem 0.35rem;
   border-radius: 999px;
   border: 1px solid var(--line);
-  font-size: 0.58rem;
+  font-size: var(--text-xs);
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--tag-fg);
@@ -770,14 +805,14 @@ textarea {
 
 .board-note-context p {
   margin: 0;
-  font-size: 0.68rem;
-  line-height: 1.35;
+  font-size: var(--text-xs);
+  line-height: var(--leading-snug);
 }
 
 .board-note-context-editor {
   margin-top: 0.2rem;
   min-height: 3.2rem;
-  font-size: 0.68rem;
+  font-size: var(--text-xs);
 }
 
 .board-note-context-actions {
@@ -788,7 +823,7 @@ textarea {
 }
 
 .board-note-context-actions .btn-ghost {
-  font-size: 0.65rem;
+  font-size: var(--text-xs);
   padding: 0.15rem 0.4rem;
 }
 
@@ -796,7 +831,7 @@ textarea {
   padding: 0.08rem 0.35rem;
   border: 1px solid var(--line);
   border-radius: 999px;
-  font-size: 0.65rem;
+  font-size: var(--text-xs);
   letter-spacing: 0.02em;
   color: var(--tag-fg);
   background: var(--tag-bg);
@@ -807,6 +842,8 @@ textarea {
   border: 1px solid var(--border);
   padding: 0.55rem 0.7rem 0.65rem;
   color: var(--soft-text);
+  /* Long file names inside note text must not spill out of the card. */
+  overflow-wrap: anywhere;
 }
 
 .map-node-note {
@@ -819,7 +856,7 @@ textarea {
 
 .map-node-kicker {
   margin: 0 0 0.2rem;
-  font-size: 0.7rem;
+  font-size: var(--text-xs);
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--muted);
@@ -827,17 +864,17 @@ textarea {
 
 .map-node h3 {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: var(--text-base);
   font-weight: 600;
   text-transform: none;
   letter-spacing: 0;
   color: var(--fg);
-  line-height: 1.3;
+  line-height: var(--leading-snug);
 }
 
 .map-node-source {
   margin: 0.25rem 0 0;
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
   color: var(--muted);
 }
 
@@ -906,7 +943,7 @@ textarea {
   background: var(--panel);
   color: var(--muted);
   font: inherit;
-  font-size: 0.65rem;
+  font-size: var(--text-xs);
   letter-spacing: 0.04em;
   text-transform: uppercase;
   cursor: pointer;
@@ -914,8 +951,8 @@ textarea {
 
 .board-ghost-dismiss {
   padding: 0.05rem 0.35rem;
-  font-size: 0.8rem;
-  line-height: 1;
+  font-size: var(--text-xs);
+  line-height: var(--leading-tight);
 }
 
 .board-ghost-accept:hover,
@@ -971,12 +1008,12 @@ textarea {
 .board-shortcuts dt,
 .board-shortcuts dd {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
 }
 
 .board-shortcuts kbd {
   font: inherit;
-  font-size: 0.78rem;
+  font-size: var(--text-xs);
   letter-spacing: 0.02em;
   color: var(--accent-fg);
   background: var(--soft-blue);
@@ -1034,7 +1071,7 @@ textarea {
 
 .react-flow__edge.tag-edge .react-flow__edge-text {
   fill: var(--muted);
-  font-size: 10px;
+  font-size: var(--text-xs);
 }
 
 .react-flow,
@@ -1226,9 +1263,10 @@ textarea {
 }
 
 .research-table {
+  font-variant-numeric: tabular-nums;
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
 }
 
 .research-table th {
@@ -1256,7 +1294,7 @@ textarea {
 
 .research-badge {
   display: inline;
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   font-weight: 600;
   padding: 0;
   border: 0;
@@ -1283,8 +1321,8 @@ textarea {
 
 .research-title {
   margin: 0.3rem 0 0.25rem;
-  font-size: 1.2rem;
-  line-height: 1.35;
+  font-size: var(--text-lg);
+  line-height: var(--leading-snug);
   text-transform: none;
   letter-spacing: 0;
   color: var(--fg);
@@ -1296,7 +1334,7 @@ textarea {
 
 .research-rename-btn {
   margin-left: 0.6rem;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   font-weight: 600;
   text-transform: none;
   letter-spacing: 0;
@@ -1304,7 +1342,7 @@ textarea {
 
 .research-heading {
   margin: 1.2rem 0 0.4rem;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   text-transform: uppercase;
   letter-spacing: 0.03em;
   color: var(--muted);
@@ -1312,7 +1350,7 @@ textarea {
 
 .research-muted {
   color: var(--muted);
-  font-size: 0.88rem;
+  font-size: var(--text-sm);
 }
 
 .research-links {
@@ -1339,7 +1377,7 @@ textarea {
   padding-left: 1.4rem;
   display: grid;
   gap: 0.35rem;
-  font-size: 0.92rem;
+  font-size: var(--text-sm);
 }
 
 .research-callout {
@@ -1408,7 +1446,7 @@ textarea {
   gap: 0.4rem;
   margin-left: auto;
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
 }
 
 .research-move select {
@@ -1471,7 +1509,7 @@ textarea {
 
 .research-heading-action {
   margin-left: 0.6rem;
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
   text-transform: none;
   letter-spacing: 0;
 }
@@ -1538,7 +1576,7 @@ textarea {
 .research-figure-caption {
   display: block;
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
 }
 
 .research-claims {
@@ -1573,7 +1611,7 @@ textarea {
   display: flex;
   gap: 0.9rem;
   margin-top: 0.3rem;
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
 }
 
 .research-claim-edit {
@@ -1618,7 +1656,7 @@ textarea {
 .research-abstract summary {
   cursor: pointer;
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   text-transform: uppercase;
   letter-spacing: 0.03em;
 }
@@ -1637,7 +1675,7 @@ textarea {
 .research-api-pill {
   cursor: pointer;
   font: inherit;
-  font-size: 0.78rem;
+  font-size: var(--text-xs);
 }
 
 .research-callout-question {
@@ -1670,11 +1708,11 @@ textarea {
 
 .research-parent-reason {
   margin-top: 0.2rem;
-  font-size: 0.88rem;
+  font-size: var(--text-sm);
 }
 
 .research-more {
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   margin-bottom: 0.6rem;
 }
 
@@ -1698,14 +1736,14 @@ textarea {
 
 .research-lineage-hint {
   margin: 0;
-  font-size: 0.82rem;
+  font-size: var(--text-sm);
 }
 
 .research-node {
   width: 240px;
   padding: 0.5rem 0.65rem;
   border: 1px solid var(--border);
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--soft-text);
 }
 
@@ -1723,7 +1761,7 @@ textarea {
 }
 
 .research-node-role {
-  font-size: 10px;
+  font-size: var(--text-xs);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--muted);
@@ -1741,7 +1779,7 @@ textarea {
 .research-badge-board {
   cursor: pointer;
   font: inherit;
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   font-weight: 600;
   padding: 0;
   background: none;
@@ -1789,7 +1827,7 @@ textarea {
   text-overflow: ellipsis;
   white-space: nowrap;
   font: inherit;
-  font-size: 0.72rem;
+  font-size: var(--text-xs);
   color: var(--accent);
   background: none;
   border: 1px solid var(--accent);
@@ -1807,7 +1845,7 @@ textarea {
 
 .research-ask-scope {
   margin: 0;
-  font-size: 0.82rem;
+  font-size: var(--text-sm);
 }
 
 .research-ask-answer p {
@@ -1820,7 +1858,7 @@ textarea {
   padding-left: 1.6rem;
   display: grid;
   gap: 0.25rem;
-  font-size: 0.88rem;
+  font-size: var(--text-sm);
 }
 
 .research-field-highlight {
@@ -1831,13 +1869,13 @@ textarea {
 
 .research-provenance {
   margin: -0.2rem 0 0.4rem;
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
 }
 
 .research-source-select {
   width: auto;
   font: inherit;
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
   padding: 0.15rem 0.3rem;
   color: var(--fg);
   background: transparent;
@@ -1871,7 +1909,7 @@ textarea {
 .board-dialog label {
   display: grid;
   gap: 0.3rem;
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
 }
 
 .board-dialog input,
@@ -1897,7 +1935,7 @@ textarea {
 .board-dialog-error {
   margin: 0;
   color: var(--danger);
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
 }
 
 .board-danger {
@@ -1911,7 +1949,7 @@ textarea {
 
 .board-danger p {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   color: var(--muted);
 }
 
@@ -1923,7 +1961,7 @@ textarea {
 .research-board-select {
   width: auto;
   font: inherit;
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
   padding: 0.1rem 0.3rem;
   border: 0;
   border-bottom: 1px solid var(--line);
@@ -1938,7 +1976,7 @@ textarea {
   .topbar .lede { display: none; }
   .topbar-tools { min-width: 0; gap: .4rem; }
   .workspace-tabs { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; padding: .25rem; }
-  .workspace-tabs .nav-btn { padding: .38rem .55rem; font-size: .85rem; }
+  .workspace-tabs .nav-btn { padding: .38rem .55rem; font-size: var(--text-sm); }
   .board-view { padding: .6rem .8rem 1rem; overflow: auto; }
   .board-toolbar, .board-toolbar-actions { flex-wrap: wrap; gap: .35rem; }
   .board-hint { min-width: 55%; }
