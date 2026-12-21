@@ -126,3 +126,57 @@ Ship each phase as its own `refactor/` or `fix/` PR into `staging`, one theme of
 ### Optional — keep it fixed
 
 Add the static scan used for this audit as `frontend/scripts/design-lint` (off-grid spacing, raw colours, font-size and radius counts, `box-shadow` transitions). Making it a required CI check changes repository checks, so it would also need an update to `docs/governance/CI-CD-GUIDE.md`.
+
+---
+
+## Phase 6 results — 2026-12-21
+
+All seven workspaces (board, research, files, review, grammar, learn, progress) were built, run with `pnpm preview` and screenshotted at 1440×900 in light and dark, with the focus timer visible on each. The static scan was re-run on the Phase 6 branch.
+
+### Audit checklist
+
+| Area | Item | Result |
+|---|---|---|
+| Spacing | All spacing on the 4px grid | ✅ 0 off-grid declarations |
+| Spacing | Between-group gaps ≥ 2× inside-group gaps | ✅ after fixing board note points (wrapped lines took the list item's taller line height) |
+| Spacing | ≤ 3 left edges per panel | ✅ 2 per panel in every workspace; research tab rows keep the panel edge |
+| Spacing | Nothing added to fill space | ✅ decorative background removed in Phase 5 |
+| Typography | Line heights by role | ✅ 3 tokens (1.1 / 1.3 / 1.6) |
+| Typography | Balance and pretty wrapping | ✅ global on headings and paragraphs |
+| Typography | Middle truncation for file names | ✅ file table, Ask sources, review, research; ⚠️ see exception 5 |
+| Typography | `tabular-nums` on number columns | ✅ research table, review scores, timer |
+| Typography | ≤ 2 families, ≤ 4 sizes per screen | ✅ sans plus Georgia for quoted passages |
+| Detail | Nested radii | ✅ progress range switcher, research callout buttons |
+| Detail | Optical alignment | ✅ checked on paper chip icon and disclosure markers |
+| Detail | No hover dead zones | ✅ workspace tabs (Phase 2), research tab rows and timer nav (Phase 6) |
+| Detail | Hit areas ≥ 40px, all states | ✅ on coarse pointers; ⚠️ see exception 1 |
+| Detail | Dark elevation by lightness | ✅ bg < surface < raised |
+| Detail | No layout shift | ✅ figures framed (Phase 5); ⚠️ see exception 4 |
+| Colour | Tokens only, one accent hue | ✅ 0 raw colours outside token definitions |
+| Colour | Accent ≤ ~10% of screen | ✅ largest use is the selected progress card |
+| Colour | Contrast in both themes | ✅ text ≥ 4.5:1, borders ≥ 3:1 |
+| Colour | No banned looks | ✅ emoji icon and gradient blobs removed |
+| Motion | Durations, easing, transform/opacity only | ✅ thinking shimmer now an opacity pulse; ⚠️ see exception 3 |
+| Motion | Popover origin, press feedback | ✅ popovers open instantly (no motion to orient); buttons scale to .97 |
+| Motion | Reduced motion | ✅ global and per-control overrides |
+
+### Accepted exceptions
+
+1. **Progress chart bars** are narrower than 40px when 30 days are shown. Each bar's button spans its full column height, and the 7-day view is wider. Widening them would drop days from the chart.
+2. **Progress bar heights** use an inline style, because the height is the data value.
+3. **Review spinner** rotates with `linear` easing. Constant-speed rotation is the intended behaviour for an indeterminate spinner; the rule targets UI movement.
+4. **Research figures** sit in a fixed 4:3 frame with `object-fit: contain`, so wide or tall figures show empty space. The API sends no dimensions. Removing the frame needs the follow-up below.
+5. **"From:" lines in board notes** are part of the note text, not a file-name field, so the file name wraps instead of truncating in the middle.
+6. **1px and 2px values** remain for borders, underlines and the paper chip's vertical padding (optical nudges, not spacing).
+7. **Hit areas** reach 40px only under `pointer: coarse`. Desktop controls keep their compact size.
+
+### Not checked
+
+- The timer's expanded panels (history, settings) and the board's Ask and shortcut popovers need interaction to open, so they were checked in CSS only.
+- Keyboard focus order across workspaces.
+
+### Follow-ups
+
+- **Figure dimensions:** store each figure's width and height in `backend/app/paper_figures.py`, send them with the study, and set `width`/`height` on the image so the 4:3 frame can go. Existing figures need their sizes backfilled.
+- **Legacy aliases:** 44 `--soft-*` and other alias references remain in `index.css`; replace them with the base tokens and delete the aliases.
+- **Design lint:** the optional `frontend/scripts/design-lint` check from the plan.
