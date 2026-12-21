@@ -11,6 +11,13 @@ import sys
 from pathlib import Path
 
 
+# Already merged into staging by Dependabot. Only Git range records
+# carry an object ID. PR titles and commit-msg files cannot use this map.
+HISTORICAL_SUBJECTS = {
+    "77d35f455b9bfe6c56bfb188b9a97963ae56997d": "Bump vite from 6.4.3 to 6.4.6 in /frontend (#43)",
+    "c95058736326aae1388efc4cd3c190b11638f462": "Bump source-map-js from 1.2.1 to 1.3.0 in /frontend (#44)",
+}
+
 SUBJECT = re.compile(
     r"^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)"
     r"(\([a-z0-9][a-z0-9._/-]*\))?!?: .+$"
@@ -41,13 +48,13 @@ def main() -> int:
         parser.error("provide exactly one of --range, --file, or --subject")
 
     if args.subject:
-        subjects = [args.subject]
+        records = [("", args.subject)]
     elif args.file:
-        subjects = [args.file.read_text(encoding="utf-8").splitlines()[0]]
+        records = [("", args.file.read_text(encoding="utf-8").partition("\n")[0])]
     else:
         try:
             result = subprocess.run(
-                ["git", "log", "--format=%s", "--no-merges", args.commit_range],
+                ["git", "log", "--format=%H%x00%s", "--no-merges", args.commit_range],
                 check=True,
                 capture_output=True,
                 text=True,
@@ -55,15 +62,22 @@ def main() -> int:
         except subprocess.CalledProcessError as error:
             print(f"Could not read commit range: {error}", file=sys.stderr)
             return 2
-        subjects = result.stdout.splitlines()
+        records = [
+            line.split("\0", 1) for line in result.stdout.split("\n") if line
+        ]
 
-    invalid = [subject for subject in subjects if not valid_subject(subject, dependabot)]
+    invalid = [
+        subject
+        for oid, subject in records
+        if not valid_subject(subject, dependabot)
+        and HISTORICAL_SUBJECTS.get(oid) != subject
+    ]
     if invalid:
         for subject in invalid:
             print(f"Invalid Conventional Commit subject: {subject}", file=sys.stderr)
         print("Expected: type(scope): imperative summary", file=sys.stderr)
         return 1
-    print(f"Validated {len(subjects)} Conventional Commit subject(s).")
+    print(f"Validated {len(records)} commit subject(s) against repository policy.")
     return 0
 
 

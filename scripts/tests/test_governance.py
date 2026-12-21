@@ -255,5 +255,31 @@ class DependabotTests(unittest.TestCase):
         self.assertFalse(valid_subject("unrelated change", True))
 
 
+class HistoricalSubjects(unittest.TestCase):
+    def test_only_exact_git_records_are_exempt(self):
+        from scripts import validate_commit_messages as validator
+
+        historical = {
+            "77d35f455b9bfe6c56bfb188b9a97963ae56997d": "Bump vite from 6.4.3 to 6.4.6 in /frontend (#43)",
+            "c95058736326aae1388efc4cd3c190b11638f462": "Bump source-map-js from 1.2.1 to 1.3.0 in /frontend (#44)",
+        }
+        self.assertEqual(validator.HISTORICAL_SUBJECTS, historical)
+        with patch("sys.stderr"), patch("sys.stdout"), patch.object(
+            validator.subprocess, "run"
+        ) as run, tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "COMMIT_EDITMSG"
+            for oid, subject in historical.items():
+                with patch.object(sys, "argv", ["validate", "--range", "base..head"]):
+                    run.return_value.stdout = f"{oid}\0{subject}\n"
+                    self.assertEqual(validator.main(), 0)
+                    for other, title in [(oid[:7], subject), ("a" * 40, subject), (oid, "changed")]:
+                        run.return_value.stdout = f"{oid}\0{subject}\n{other}\0{title}\n"
+                        self.assertEqual(validator.main(), 1)
+                path.write_text(subject, encoding="utf-8")
+                for args in [["--subject", subject], ["--file", str(path)]]:
+                    with patch.object(sys, "argv", ["validate", *args]):
+                        self.assertEqual(validator.main(), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
