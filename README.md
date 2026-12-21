@@ -28,7 +28,7 @@ Measured with `all-MiniLM-L6-v2`. Each answerable question has one labeled secti
 
 Open **Grammar** and choose a Research folder or Review manuscripts, then a paper. The rhetorical map estimates sentence roles from English wording and section headings. Filter by role and select a sentence to see its source passage and language cues. These local estimates work without Ollama.
 
-**Prepare lesson** retrieves related passages from that document and asks the local model for a clause and tense analysis, a rhetorical explanation and two exercises. Try **Comprehension** to check a reading against a quoted excerpt. In **Writing**, submit a revision for feedback on meaning, grammar and clarity. Open **Suggested revision** in Analysis to compare after practicing. A literal quote check and numeric checks catch some errors. They cannot guarantee a valid interpretation or meaning-preserving edit.
+**Prepare lesson** retrieves related passages from that document and asks the local model for a clause and tense analysis, a rhetorical explanation and two exercises. Try **Comprehension** to check a reading against a quoted excerpt. In **Writing**, submit a revision for feedback on meaning, grammar and clarity. Open **Suggested revision** in Analysis to compare after practicing. Grammar checks quoted evidence and keeps the original sentence when a rewrite changes numbers or adds or drops a detected negation or uncertainty cue. For common active openings such as “We compare”, it identifies the main verb separately from subordinate clauses. These checks cannot guarantee a valid interpretation or meaning-preserving edit.
 
 Schema v22 stores lessons, responses and feedback locally per Research or Review entry. Recent attempts shows the last ten for the current lesson. Deleting that entry removes its lessons and attempts. Reindexing can change sentence identifiers and start fresh lessons. The original document stays unchanged. Rolling back to v21 removes all Grammar records.
 
@@ -37,7 +37,7 @@ Schema v22 stores lessons, responses and feedback locally per Research or Review
 Choose **Learn**, a Research folder or Review, and a document. Select a study area to inspect retrieved passages. **Generate guide** asks the local model to explain those passages, with **Read in context** highlighting the source of each item.
 
 - **Methodology** follows design choices from the question through sampling, procedures and analysis.
-- **Datasets** filters findings by source, population, variables, preparation, splits or access terms.
+- **Datasets** filters findings by source, population, variables, preparation, splits or access terms. Learn checks excerpts for relevant wording and requires an explicit barrier for a blocked status. When the model misses a benchmark dataset, Learn can surface the source sentence as partial evidence. These conservative checks can omit valid details, especially when evidence spans sentences.
 - **Formulas** looks for mathematical notation alongside hybrid retrieval. Check equations against the original PDF because extraction can lose symbols. Learn displays text and does not evaluate code or expressions.
 - **Experiments** orders procedural steps and connects settings and baselines to evaluation and outcomes.
 - **Reproducibility** summarizes seven categories. A blocked item takes precedence over partial or reported items in the same category. Unconfirmed means no supported finding in the retrieved passages. It does not establish that the whole paper omitted the information.

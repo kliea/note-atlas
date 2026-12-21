@@ -49,8 +49,9 @@ MOVES = [
     ),
     ("Prior work", r"\b(previous (work|studies)|prior research|et al\.)"),
 ]
+HEDGE = r"\b(may|might|could|appears?|suggests?|possibly|likely)\b"
 FEATURES = [
-    ("Hedging", r"\b(may|might|could|appears?|suggests?|possibly|likely)\b"),
+    ("Hedging", HEDGE),
     ("Contrast", r"\b(although|whereas|however|despite|nevertheless)\b"),
     (
         "Possible passive",
@@ -190,6 +191,61 @@ def quantities(text: str) -> list[str]:
     )
 
 
+# Anchor only unambiguous main verbs. A passive subordinate clause does
+# not determine the voice of the whole sentence.
+ACTIVE = re.compile(
+    r"^(?:in this (?:paper|study|work),?\s+)?"
+    r"(?:we (?:introduce|present|report|propose|evaluate|show|use|compare|find)"
+    r"|(?:this|the) (?:study|paper|work|research project) "
+    r"(?:aims|introduces|presents|reports|proposes|evaluates|shows|uses|compares|finds))\b",
+    re.I,
+)
+
+
+PASSIVE_RELATIVE = re.compile(
+    r"\b(?:which|that|who) (?:are|is|were|was) (?:used|considered|reported|"
+    r"described|measured|collected|selected|included|excluded|evaluated|tested|shown)\b",
+    re.I,
+)
+
+
+def check_lesson(text, lesson):
+    """Apply the same safeguards to generated and previously saved lessons."""
+    lesson = lesson.copy()
+    verb = ACTIVE.match(text)
+    if verb:
+        lesson["tense_voice"] = (
+            f"Main clause: simple present, active voice. The subject performs "
+            f"the action expressed by “{verb.group().split()[-1]}”."
+        )
+        relative = PASSIVE_RELATIVE.search(text)
+        if relative:
+            lesson["structure"] = (
+                f"The main clause begins “{verb.group()}”. "
+                f"“{relative.group()}” introduces a relative clause that modifies "
+                "the preceding noun phrase. Its verb is passive even though the main verb is active."
+            )
+    # A fluent rewrite can reverse a claim or turn uncertainty into certainty.
+    revision = lesson["revision"]
+    if quantities(revision) != quantities(text):
+        reason = "changed numerical details"
+    elif any(
+        bool(re.search(pattern, text, re.I)) != bool(re.search(pattern, revision, re.I))
+        for pattern in (
+            r"\b(?:not|no|never|without|neither|cannot)\b|n['’]t\b",
+            HEDGE,
+        )
+    ):
+        reason = "changed a negation or uncertainty cue"
+    else:
+        return lesson
+    lesson["revision"] = text
+    lesson["improvement"] = (
+        f"The suggested wording {reason}. Keep the original wording until you can verify the meaning."
+    )
+    return lesson
+
+
 def teach(digest, sentence):
     hits, fallback = paper_search.retrieve(digest, sentence["text"][:800], limit=4)
     context = [
@@ -200,7 +256,7 @@ def teach(digest, sentence):
     lesson = generate(
         Lesson,
         """Analyze the selected sentence in context. In structure, label the main clause and any dependent clauses and explain how they connect.
-        Do not simply repeat the sentence. Identify tense and voice.
+        Identify the finite main verb and its subject before labeling tense and voice. For each dependent clause quote its own predicate. A prepositional phrase without a predicate is not a clause. Separate a relative clause from the phrase it modifies. A by + gerund phrase alone does not signal passive voice.
         Identify the rhetorical move and explain the exact language that signals it. Suggest an optional
         revision and explain why, distinguishing errors from stylistic choices. Preserve all quantities,
         attribution, negation, uncertainty and causal strength. Create one comprehension question on the
@@ -212,6 +268,9 @@ def teach(digest, sentence):
         {
             "sentence": sentence["text"],
             "section": sentence["section"],
+            "active_main_clause": match.group()
+            if (match := ACTIVE.match(sentence["text"]))
+            else None,
             "context": context,
         },
     )
@@ -221,10 +280,5 @@ def teach(digest, sentence):
         or len({s.casefold() for s in lesson["options"]}) != 3
     ):
         raise ValueError("invalid evidence or options")
-    if quantities(lesson["revision"]) != quantities(sentence["text"]):
-        lesson["revision"] = sentence["text"]
-        lesson["improvement"] = (
-            "The suggested wording changed numerical details. Keep the original figures and units when rewriting."
-        )
     lesson.update(context=context, fallback=fallback)
-    return lesson
+    return check_lesson(sentence["text"], lesson)

@@ -44,7 +44,7 @@ GUIDES = {
             "Access and licensing",
         ),
         "data datasets dataset corpus participants samples features labels preprocessing training test split repository license",
-        "Identify each dataset or participant group by name in each relevant entry. Explain units, selection, cleaning, split leakage and access constraints. Never assume data is public.",
+        "If the passage describes a device or method without a dataset or participants, return no entries. For Source, quote dataset names together with their description as data. Do not infer population size from dataset identifiers. Explain units, selection, cleaning, split leakage and access constraints. Never assume data is public.",
     ),
     "formulas": Guide(
         ("Equation", "Definition", "Assumption"),
@@ -167,10 +167,10 @@ def numbers(text):
 # A verbatim excerpt can still be unrelated to its assigned field. Require
 # topical support for high-risk classifications and reject broken PDF notation.
 CUES = {
-    "Data access": r"(?:data|corpus|records|materials|repository).{0,100}(?:access|availab|download|restrict|request|public|shared)|(?:access|availab|download|restrict|request|public|shared).{0,100}(?:data|corpus|record)|https?://",
-    "Access and licensing": r"access|licen[cs]|availab|download|permission|public|restrict|repository|https?://",
-    "Preprocessing": r"preprocess|normaliz|clean|transform|filter|resiz|augment|tokeniz|imput|encod|exclud",
-    "Preparation": r"preprocess|normaliz|clean|transform|filter|resiz|augment|tokeniz|imput|encod|split|exclud",
+    "Variables and labels": r"\b(?:variables?|labels?|targets?|predictors?|attributes?|covariates?|outcomes?|annotations?|features?|columns?|classes|categories)\b",
+    "Splits": r"\b(?:splits?|partition\w*|folds?|training (?:set|data)|test (?:set|data)|validation (?:set|data))\b",
+    "Preprocessing": r"preprocess|normaliz|clean|transform|filter|resiz|augment(?!ed\s+reality\b)|tokeniz|imput|encod|exclud",
+    "Preparation": r"preprocess|normaliz|clean|transform|filter|resiz|augment(?!ed\s+reality\b)|tokeniz|imput|encod|split|exclud",
     "Randomness and splits": r"random|seed|fold|split|partition|train(?:ing)? set|test set|validation set",
     "Parameters": r"\d|parameter|learning rate|threshold|batch|epoch|configuration",
     "Evaluation": r"evaluat|metric|measur|validat|compar|score|accuracy|precision|recall|assess",
@@ -180,7 +180,40 @@ CUES = {
 }
 
 
-def supported(topic, field, quote):
+DATA = r"\b(?:data(?:sets?)?|corpus|corpora|records|annotations|samples|materials|images|texts|files|documents)\b"
+ACCESS = (
+    r"\b(?:access(?:ible|ed)?|availab(?:le|ility)|unavailable|download\w*|"
+    r"restrict\w*|requests?|public(?:ly)?|shared|licen[cs]\w*|permission|released|repository)\b"
+)
+BARRIER = (
+    r"\b(?:restrict\w*|prohibit\w*|unavailable|cannot|private|confidential|"
+    r"permission required|requires? (?:approval|permission)|not (?:publicly )?"
+    r"(?:available|accessible|shared|released|provided|published))\b"
+)
+
+
+def supported(topic, field, quote, status="reported"):
+    if status == "blocked" and not re.search(BARRIER, quote, re.I):
+        return False
+    if field in {"Source", "Size and population"}:
+        population = r"\b(?:participants?|patients?|respondents?|subjects?|cohorts?|population|students?|volunteers?|observations?|instances?|examples?|users?|surveys?)\b"
+        if not re.search(DATA + "|" + population, quote, re.I):
+            return False
+        if field == "Size and population" and not re.search(
+            population
+            + r"|\b(?:\d[\d,]*|one|two|three|four|five|six|seven|eight|nine|ten|hundreds|thousands|millions)\s+(?:\w+\s+){0,2}"
+            + DATA,
+            quote,
+            re.I,
+        ):
+            return False
+    if field in {"Data access", "Access and licensing"}:
+        # An arbitrary URL or the accessibility of a device is not evidence
+        # about the data. Require both cues within the same statement.
+        return any(
+            re.search(DATA, clause, re.I) and re.search(ACCESS, clause, re.I)
+            for clause in re.split(r"[;!?]|\.\s+", quote)
+        )
     if topic == "formulas" and re.search(r"[ðÞ¼þ�]", quote):
         return False
     cue = CUES.get(field)
@@ -190,12 +223,38 @@ def supported(topic, field, quote):
 def filter_cached(topic, data):
     """Apply current relevance checks to guides saved before validation tightened."""
     entries = data.get("entries", [])
-    accepted = [e for e in entries if supported(topic, e["field"], e.get("quote", ""))]
+    accepted = [
+        e
+        for e in entries
+        if supported(topic, e["field"], e.get("quote", ""), e.get("status"))
+    ]
     return {
         **data,
         "entries": accepted,
         "rejected": data.get("rejected", 0) + len(entries) - len(accepted),
     }
+
+
+def dataset_excerpt(passages):
+    """Surface an explicit benchmark reference when generation misses it."""
+    for passage in passages:
+        for sentence in re.split(r"(?<=[.!?])\s+", passage["body"]):
+            if len(sentence) > 1000 or not re.search(
+                r"\b(?:datasets?|corpora|corpus)\b", sentence, re.I
+            ):
+                continue
+            if not re.search(
+                r"\b(?:benchmarks?|benchmark collections?)\b", sentence, re.I
+            ):
+                continue
+            return Entry(
+                field="Source",
+                ordinal=passage["ordinal"],
+                quote=sentence,
+                status="partial",
+                explanation="This passage mentions a dataset in a benchmark context. Check whether it describes this study or prior work.",
+                next_step="Verify the dataset names and versions against the experiment section.",
+            ).model_dump()
 
 
 def analyze(topic, passages):
@@ -209,7 +268,8 @@ def analyze(topic, passages):
                 "Copy a contiguous verbatim quote supporting it. Explain the excerpt in plain language without adding facts. "
                 "Use reported for explicit detail, partial for incomplete reporting, blocked for an explicit barrier. "
                 "Give a separate suggested next_step for a learner. Omit unsupported fields. Never substitute hardware affordability for dataset access or device selection for participant sampling. Return empty entries if none apply. "
-                "Multiple entries per field are allowed. " + guide.instructions
+                "For data access, quote both the data and the terms of access together. A URL alone does not establish availability. Missing details are not barriers. Multiple entries per field are allowed. "
+                + guide.instructions
             ),
         },
         {
@@ -221,6 +281,9 @@ def analyze(topic, passages):
     ]
     schema = Output.model_json_schema()
     schema["$defs"]["Entry"]["properties"]["field"]["enum"] = list(guide.fields)
+    schema["$defs"]["Entry"]["properties"]["ordinal"]["enum"] = [
+        p["ordinal"] for p in passages
+    ]
     output = Output.model_validate_json(
         llm.chat(messages, schema=schema, temperature=0)
     )
@@ -231,7 +294,7 @@ def analyze(topic, passages):
             entry.ordinal, ""
         ):
             continue
-        if not supported(topic, entry.field, entry.quote):
+        if not supported(topic, entry.field, entry.quote, entry.status):
             continue
         if entry.field == "Equation":
             if not MATH.search(entry.quote) or len(entry.quote) < 3:
@@ -242,4 +305,13 @@ def analyze(topic, passages):
         if not numbers(entry.explanation).issubset(numbers(entry.quote)):
             continue
         verified.append(entry.model_dump())
-    return {"entries": verified, "rejected": len(output.entries) - len(verified)}
+    rejected = len(output.entries) - len(verified)
+    if (
+        topic == "datasets"
+        and len(verified) < 18
+        and not any(entry["field"] == "Source" for entry in verified)
+    ):
+        excerpt = dataset_excerpt(passages)
+        if excerpt:
+            verified.append(excerpt)
+    return {"entries": verified, "rejected": rejected}
