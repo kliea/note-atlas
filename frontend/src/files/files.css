@@ -252,10 +252,9 @@
 .files-chunk-text {
   margin: 0;
   padding: 0.5rem 0.6rem;
-  background: var(--soft-bg);
-  border: 0;
-  border-radius: 12px;
-  box-shadow: inset -3px -3px 8px var(--soft-light), inset 3px 3px 8px var(--soft-shadow);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
   font-size: 0.8rem;
   line-height: 1.4;
   white-space: pre-wrap;

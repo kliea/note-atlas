@@ -1,4 +1,4 @@
-.pomodoro.surface { padding:0; position:fixed; z-index:45; width:min(330px,calc(100vw - 28px)); max-height:calc(100dvh - 28px); overflow:auto; box-sizing:border-box; font-size:.88rem; color:var(--fg); border:1px solid var(--line); background:var(--panel); border-radius:18px; font-variant-numeric:tabular-nums; }
+.pomodoro.surface { padding:0; position:fixed; z-index:45; width:min(330px,calc(100vw - 28px)); max-height:calc(100dvh - 28px); overflow:auto; box-sizing:border-box; font-size:.88rem; color:var(--fg); border:1px solid var(--line); background:var(--raised); border-radius:var(--radius-xl); font-variant-numeric:tabular-nums; }
 .pomodoro[data-mini=true] { width:max-content; max-width:calc(100vw - 28px); border-radius:30px; }
 .pomodoro button:not(.btn,.btn-ghost) { font:inherit; cursor:pointer; border:none; color:inherit; background:transparent; padding:.4rem; text-align:left; }
 .pomo-head,.pomo-toggle,.pomodoro nav,.pomodoro label,.pomo-actions { display:flex; align-items:center; gap:.5rem; }
