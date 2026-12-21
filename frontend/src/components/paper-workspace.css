@@ -1,0 +1,9 @@
+.paper-workspace { flex:1; min-height:0; display:flex; flex-direction:column; padding:.85rem 1.25rem 1.25rem; color:var(--fg); }
+.paper-workspace > header { display:grid; grid-template-columns:auto minmax(9rem, 1fr) minmax(12rem, 2fr); gap:1rem; grid-template-rows:auto minmax(0,1fr); flex:1; min-height:0; align-items:center; }
+.paper-workspace h2, .paper-workspace h3 { margin:0; font-size:1.1rem; color:var(--fg); text-transform:none; letter-spacing:normal; }
+.paper-workspace select, .paper-workspace textarea { font:inherit; min-width:0; width:100%; padding:.65rem; background:var(--input-bg); border:1px solid var(--line); color:inherit; border-radius:9px; }
+.paper-workspace [role=alert] { color:var(--danger); }
+@media(max-width:760px){
+  .paper-workspace { overflow:auto; }
+  .paper-workspace > header { display:flex; flex-direction:column; align-items:stretch; height:auto; min-height:auto; }
+}

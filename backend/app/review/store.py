@@ -48,10 +48,12 @@ def create_manuscript(title: str, filename: str, kind: str, data: bytes) -> int:
             (title, filename, kind, _now()),
         )
         manuscript_id = int(cursor.lastrowid)
+        from app.knowledge import register
+        register(conn, data, manuscript_id=manuscript_id)
+        source_path(manuscript_id, kind).write_bytes(data)
         conn.commit()
     finally:
         conn.close()
-    source_path(manuscript_id, kind).write_bytes(data)
     return manuscript_id
 
 

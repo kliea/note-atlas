@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+repo_root=$(git rev-parse --show-toplevel)
+python3 "$repo_root/scripts/validate_commit_messages.py" --file "$1"

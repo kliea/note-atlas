@@ -36,6 +36,8 @@ def _step_parse(job_id: int, manuscript_id: int) -> None:
     parsed = parse.parse_manuscript(store.source_path(manuscript_id, kind), kind)
     if not parsed.get("sections") and not parsed.get("abstract"):
         raise RuntimeError("no text could be read from the file")
+    from app import knowledge
+    knowledge.ingest("review", manuscript_id, "", sections=parse.evidence_sections(parsed))
     store.write_parsed(manuscript_id, parsed)
     if parsed.get("title"):
         store.set_title(manuscript_id, parsed["title"][:300])
@@ -62,7 +64,7 @@ def _step_related(job_id: int, manuscript_id: int) -> None:
 def _step_similarity(job_id: int, manuscript_id: int) -> None:
     parsed = _parsed(manuscript_id)
     found = _related(job_id, manuscript_id)
-    library = similarity.library_sources()
+    library = similarity.library_sources(manuscript_id)
     online = similarity.openalex_sources(found["works"])
     result = similarity.compute(similarity.manuscript_units(parsed), library + online, embed_texts)
     result.update(

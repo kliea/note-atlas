@@ -249,7 +249,7 @@ def test_similarity_step_reports_library_matches(client: TestClient, calls, monk
     monkeypatch.setattr(
         similarity,
         "library_sources",
-        lambda: [similarity.Source(key="study:7", title="Lost in the Middle", kind="library", text=PLAIN, study_id=7)],
+        lambda _id: [similarity.Source(key="study:7", title="Lost in the Middle", kind="library", text=PLAIN, study_id=7)],
     )
     created = _upload_docx(client)
     _drain()

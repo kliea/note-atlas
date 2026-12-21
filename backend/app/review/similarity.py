@@ -23,7 +23,7 @@ from typing import Any
 import numpy as np
 
 from app import research_store
-from app.db import get_connection
+from app import knowledge
 from app.tei import full_text
 
 SHINGLE = 8
@@ -202,15 +202,9 @@ def compute(
     }
 
 
-def library_sources() -> list[Source]:
-    """Every uploaded Paper's full text (bibliography excluded), from its parse output."""
-    conn = get_connection()
-    try:
-        rows = conn.execute(
-            "SELECT id, title, year, venue, doi FROM studies WHERE state = 'paper' ORDER BY id"
-        ).fetchall()
-    finally:
-        conn.close()
+def library_sources(manuscript_id: int) -> list[Source]:
+    """Only comparison grants, excluding identical local copies of the subject."""
+    rows = knowledge.comparisons(knowledge.resolve("review", manuscript_id))
     sources = []
     for row in rows:
         pdf = research_store.pdf_path(int(row["id"]))

@@ -1,6 +1,71 @@
 # Note Atlas
 
-Local-first spatial notebook. Capture a thought on the canvas; on save a local LLM extracts topics and suggests context for terse points, keeping your wording as written, and related notes offer a faint string you can accept. Ask with a lasso. Nothing leaves localhost except the optional first-time download of embedding weights into the sentence-transformers cache.
+Local-first spatial notebook. Capture a thought on the canvas; on save a local LLM extracts topics and suggests context for terse points, keeping your wording as written, and related notes offer a faint string you can accept. Ask with a lasso. Paper text and the shared search index stay local. Model setup can download weights. Scholarly lookups can send bibliographic metadata, and Review can send the manuscript title and keyphrases to OpenAlex.
+
+## Share a paper between Research and Review
+
+Open **Ask full text** in a paper or manuscript. **Use in Review** creates a manuscript and starts a review. **Add to Research** copies a Review PDF to the folder you choose and queues extraction. Repeating the action reuses the matching PDF in that destination. Review accepts PDFs up to 50 MB. Word drafts support full-text questions in Review but cannot be added to Research.
+
+**Comparison is opt-in.** In Research, enable the comparison checkbox for each reference paper you want Review to use. In Review, choose a reference beside the manuscript question. New similarity checks also use only enabled local papers and exclude identical copies of the subject. Previously saved reports and independent copies remain when you disable comparison. OpenAlex results are separate.
+
+The local single-owner app checks module membership, folder and comparison grants. It does not authenticate separate users. Keep the server on a trusted local machine. A transfer preserves two independently deletable source files and shares one searchable version keyed by file content. Existing uploads register on demand. Schema v20 requires SQLite FTS5. Rolling back to v19 removes the shared index and grants.
+
+Full-text questions combine SQLite FTS5 keyword ranks and local MiniLM similarity with reciprocal rank fusion. The first question builds a local embedding cache. If the model fails, the interface flags keyword-only retrieval. Expand numbered evidence to see the section, passage and match type. Passage numbers are index positions, not PDF pages. When no heading is available the label is “Full text”. Scans without extracted text need OCR outside this flow. The original folder Ask continues to use extraction fields and claims.
+
+### Shared retrieval benchmark
+
+From `backend`, run `HF_HUB_OFFLINE=1 .venv/bin/python -m scripts.benchmark_shared` with MiniLM cached. The command creates a temporary database, indexes 12 synthetic sections and prints JSON metrics and misses. It uses the configured embedding model without calling the answer generator. Schema v21 adds a disposable section and embedding cache. Existing v20 passages rebuild their headings on first access when parse files are available.
+
+| Retrieval | Recall@1 | Recall@5 | MRR@5 | Exact top 1 | Paraphrase top 1 | Unrelated queries with no hits |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Keyword | 50.0% | 50.0% | 0.500 | 6/6 | 1/8 | 3/4 |
+| Semantic | 92.9% | 92.9% | 0.929 | 6/6 | 7/8 | 4/4 |
+| Hybrid | 92.9% | 92.9% | 0.929 | 6/6 | 7/8 | 4/4 |
+
+Measured with `all-MiniLM-L6-v2`. Each answerable question has one labeled section. MRR@5 averages the reciprocal rank of the first correct section, counting a miss as zero. All modes missed the question about preventing patient leakage across splits. This development fixture informed the hybrid filter for incidental keyword matches. It measures retrieval on short synthetic passages only. Validate separately on held-out papers before drawing conclusions about real research questions or generated answer accuracy.
+
+## Grammar
+
+Open **Grammar** and choose a Research folder or Review manuscripts, then a paper. The rhetorical map estimates sentence roles from English wording and section headings. Filter by role and select a sentence to see its source passage and language cues. These local estimates work without Ollama.
+
+**Prepare lesson** retrieves related passages from that document and asks the local model for a clause and tense analysis, a rhetorical explanation and two exercises. Try **Comprehension** to check a reading against a quoted excerpt. In **Writing**, submit a revision for feedback on meaning, grammar and clarity. Open **Suggested revision** in Analysis to compare after practicing. Grammar checks quoted evidence and keeps the original sentence when a rewrite changes numbers or adds or drops a detected negation or uncertainty cue. For common active openings such as “We compare”, it identifies the main verb separately from subordinate clauses. These checks cannot guarantee a valid interpretation or meaning-preserving edit.
+
+Schema v22 stores lessons, responses and feedback locally per Research or Review entry. Recent attempts shows the last ten for the current lesson. Deleting that entry removes its lessons and attempts. Reindexing can change sentence identifiers and start fresh lessons. The original document stays unchanged. Rolling back to v21 removes all Grammar records.
+
+## Learn
+
+Choose **Learn**, a Research folder or Review, and a document. Select a study area to inspect retrieved passages. **Generate guide** asks the local model to explain those passages, with **Read in context** highlighting the source of each item.
+
+- **Methodology** follows design choices from the question through sampling, procedures and analysis.
+- **Datasets** filters findings by source, population, variables, preparation, splits or access terms. Learn checks excerpts for relevant wording and requires an explicit barrier for a blocked status. When the model misses a benchmark dataset, Learn can surface the source sentence as partial evidence. These conservative checks can omit valid details, especially when evidence spans sentences.
+- **Formulas** looks for mathematical notation alongside hybrid retrieval. Check equations against the original PDF because extraction can lose symbols. Learn displays text and does not evaluate code or expressions.
+- **Experiments** orders procedural steps and connects settings and baselines to evaluation and outcomes.
+- **Reproducibility** summarizes seven categories. A blocked item takes precedence over partial or reported items in the same category. Unconfirmed means no supported finding in the retrieved passages. It does not establish that the whole paper omitted the information.
+
+Each guide uses up to nine passages from the selected document. ATLAS checks quote membership and filters unsupported numeric tokens in explanations. These checks cannot establish whether a model interpreted the evidence correctly. Suggested next steps are advice. The app does not download datasets, run experiments or verify external access.
+
+Schema v23 caches successful guides by indexed paper and topic. Identical authorized copies share a guide. Regenerating replaces the cached guide after accepted results. Reindexing or removing the last copy invalidates it. Rolling back to v22 removes the cache.
+
+## Floating Pomodoro
+
+Open **Focus** in the lower-right corner. Drag the grip to move the timer, or focus the grip and use the arrow keys. Enter resets its position. Select a paper in Research, Review, Grammar or Learn before pressing **Start focus**. Check the displayed title first. Canvas, Files and views without a selected paper start a general study session.
+
+The original paper and starting workspace stay linked when you switch views. Minimize the timer to keep the countdown visible. One timer is shared across tabs. Refreshing or closing the app keeps the deadline. Time away counts until the deadline unless paused. Paused time and breaks never contribute to study totals.
+
+Under **Settings**, set focus minutes, short and long break durations and the number of completed sessions per long break. Defaults are 25, 5, 15 and 4. Completed intervals start a break automatically. Skip or pause a break as needed. Each focus requires a manual start. **Finish early** records elapsed focus time without advancing the cycle.
+
+**History** lists completed and stopped sessions in local time. Select a paper title to see its combined total across matching Research and Review copies. Removing a source keeps its elapsed time under “Removed paper” and clears its paper link. Schema v24 stores timer state, settings and history in SQLite. Rolling back to v23 removes these records.
+
+## Learning progress
+
+Open **Progress** for the last seven days, last 30 days or all time. Periods include today in your browser’s time zone. The daily chart changes to monthly totals for all time. Hover, tap or focus a bar for its duration.
+
+- Study time includes completed and early-ended focus sessions on the date they ended. Pauses, breaks and the active session are excluded. General study and removed-paper time contribute only to the overall total.
+- Paper coverage counts registered documents with positive focus time or a submitted Grammar exercise during the period. Matching file contents count once across Research and Review. Older unregistered entries are listed separately by count.
+- Quiz accuracy includes retries. Writing shows submissions and how many received “Meets goal” from the local model. Deleting a source removes the associated Grammar attempts.
+- Select a paper title to compare Learn’s evidence labels with your own seven reproducibility checks. Only check steps you personally verified. Checks apply across date ranges and matching copies. Expanding a paper also links the next Pomodoro to it.
+
+Use the paper filters to find missed questions, writing revisions, unstudied papers or open replication steps. The overview refreshes when focus state changes and every 30 seconds while visible. Schema v25 stores personal checks by document digest. Reindexing preserves them. Removing the last matching copy or rolling back to v24 clears them.
 
 ## Video explainer
 
