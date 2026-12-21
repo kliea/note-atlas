@@ -17,6 +17,19 @@ still apply. Update the branch before approving the latest head. Squash with a
 Conventional Commit subject such as `chore(deps): update vite to 6.4.6` so the
 protected branch and subsequent release retain conventional history.
 
+### Historical commit subjects
+
+Range validation accepts the original subjects of exactly two Dependabot
+squash commits already on staging. Each full Git object ID must match its
+recorded subject in `scripts/validate_commit_messages.py`.
+
+- PR #43, Vite 6.4.6, `77d35f455b9bfe6c56bfb188b9a97963ae56997d`
+- PR #44, source-map-js 1.3.0, `c95058736326aae1388efc4cd3c190b11638f462`
+
+This allows release validation without rewriting protected history. Copies,
+cherry-picks with new IDs, PR titles and local commit messages receive no
+historical exemption. All review, audit and testing requirements still apply.
+
 ## Reviews and conversations
 
 The current repository has one write-capable collaborator, who is also the only administrator. Requiring a native approving review would prevent that maintainer from merging their own PRs. Native approval counts therefore remain at zero until another reviewer is available; the required `Branch policy` check dynamically requires one approval for staging when possible, and one or two for main according to the available reviewer count. The check reads the non-secret repository variable `GOVERNANCE_WRITE_COLLABORATORS`, which must be maintained as a JSON array of actual write-capable GitHub logins. Reviewers cannot approve their own PR and must approve the latest PR head. Re-run the workflow after submitting or dismissing a review. Resolve all review conversations before merge.
