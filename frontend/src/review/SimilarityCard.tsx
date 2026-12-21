@@ -2,7 +2,8 @@ import { useMemo, useState } from "react";
 import type { ManuscriptDetail, Similarity } from "./types";
 
 // Distinct hues for up to eight sources; further sources reuse them.
-const SOURCE_COLORS = ["#2563eb", "#ea580c", "#16a34a", "#9333ea", "#db2777", "#0891b2", "#ca8a04", "#dc2626"];
+// Values live in the --series-* tokens in index.css so both themes keep contrast.
+const SOURCE_COLORS = Array.from({ length: 8 }, (_, i) => `var(--series-${i + 1})`);
 
 export function sourceColor(index: number): string {
   return SOURCE_COLORS[index % SOURCE_COLORS.length];
