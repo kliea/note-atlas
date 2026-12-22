@@ -60,6 +60,7 @@ import { ParentsSection } from "./ParentsSection";
 import { ResearchAskPanel } from "./ResearchAskPanel";
 import { UploadDialog } from "./UploadDialog";
 import { DeletePaperDialog } from "./DeletePaperDialog";
+import { MiddleTruncate } from "../MiddleTruncate";
 
 const POLL_MS = 1200;
 const FOLDER_KEY = "atlas.research.folder";
@@ -914,7 +915,7 @@ export function ResearchView({ colorMode, target, onOpenNote }: ResearchViewProp
             ) : detail.state === "paper" && tab === "file" ? (
               <div className="research-file-view">
                 <p className="research-muted research-file-name">
-                  {detail.original_filename ?? "Uploaded PDF"}
+                  {detail.original_filename ? <MiddleTruncate value={detail.original_filename} max={48} /> : "Uploaded PDF"}
                   <a href={studyFileUrl(detail.id)} target="_blank" rel="noreferrer">
                     Open ↗
                   </a>

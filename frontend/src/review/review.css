@@ -46,7 +46,7 @@
 
 .review-title {
   margin: 0;
-  font-size: 1.2rem;
+  font-size: var(--text-lg);
   text-transform: none;
   letter-spacing: 0;
   color: var(--fg);
@@ -55,7 +55,7 @@
 
 .review-muted {
   color: var(--muted);
-  font-size: 0.88rem;
+  font-size: var(--text-sm);
   margin: 0.2rem 0;
 }
 
@@ -152,7 +152,7 @@
 
 .review-card h3 {
   margin: 0;
-  font-size: 1.02rem;
+  font-size: var(--text-base);
   color: var(--fg);
   text-transform: none;
   letter-spacing: 0;
@@ -160,7 +160,7 @@
 
 .review-card h4 {
   margin: 1rem 0 0.35rem;
-  font-size: 0.92rem;
+  font-size: var(--text-sm);
   color: var(--fg);
   text-transform: none;
   letter-spacing: 0;
@@ -168,7 +168,7 @@
 
 .review-card p {
   margin: 0.3rem 0;
-  line-height: 1.5;
+  line-height: var(--leading-body);
 }
 
 .review-card-head {
@@ -179,7 +179,7 @@
 }
 
 .review-big {
-  font-size: 1.8rem;
+  font-size: var(--text-2xl);
   font-weight: 700;
   color: var(--fg);
 }
@@ -187,7 +187,7 @@
 .review-list {
   margin: 0.3rem 0;
   padding-left: 1.2rem;
-  line-height: 1.5;
+  line-height: var(--leading-body);
 }
 
 .review-criticisms,
@@ -210,7 +210,7 @@
 
 .review-chip {
   display: inline-block;
-  font-size: 0.74rem;
+  font-size: var(--text-xs);
   font-weight: 600;
   padding: 0.08rem 0.45rem;
   border-radius: 999px;
@@ -322,12 +322,12 @@
   overflow: auto;
   border-top: 1px solid var(--line);
   padding-top: 0.5rem;
-  line-height: 1.6;
+  line-height: var(--leading-body);
 }
 
 .review-text h5 {
   margin: 0.8rem 0 0.2rem;
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
 }
 
 .review-text mark {
@@ -345,7 +345,7 @@
 .review-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.88rem;
+  font-size: var(--text-sm);
 }
 
 .review-table th,
@@ -396,4 +396,10 @@
   .review-side, .review-main { min-width: 0; padding: .85rem; }
   .review-header, .review-header .review-row { flex-wrap: wrap; }
   .review-header > div { min-width: 0; overflow-wrap: anywhere; }
+}
+
+/* Numbers that line up across cards and rows. */
+.review-big,
+.review-source-pct {
+  font-variant-numeric: tabular-nums;
 }

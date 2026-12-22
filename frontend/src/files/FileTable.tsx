@@ -1,4 +1,5 @@
 import { Fragment, useState } from "react";
+import { MiddleTruncate } from "../components/MiddleTruncate";
 import { ChunkPreviewPanel } from "./ChunkPreviewPanel";
 import type { DocumentStatus, FileDocument } from "./types";
 
@@ -48,7 +49,7 @@ export function FileTable({ documents, onDelete, onChanged }: FileTableProps) {
             <Fragment key={doc.id}>
               <tr>
                 <td className="files-filename">
-                  {doc.filename}
+                  <MiddleTruncate value={doc.filename} max={40} />
                   {doc.encoding && <span className="files-encoding">{doc.encoding}</span>}
                   {doc.status === "failed" && doc.error && <div className="files-row-error">{doc.error}</div>}
                 </td>
