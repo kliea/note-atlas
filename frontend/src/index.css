@@ -101,10 +101,6 @@ html[data-theme="light"] {
   --shadow-lg: 0 4px 8px oklch(0 0 0 / 0.06), 0 12px 32px oklch(0 0 0 / 0.12);
 
   /* Legacy aliases. */
-  --flow-a: oklch(0.94 0 0);
-  --flow-b: oklch(0.96 0 0);
-  --flow-c: oklch(0.99 0 0);
-  --flow-d: oklch(0.95 0 0);
   --wait-fg: var(--text);
 }
 
@@ -148,10 +144,6 @@ html[data-theme="dark"] {
   --shadow-lg: 0 12px 32px oklch(0 0 0 / 0.4);
 
   /* Legacy aliases. */
-  --flow-a: oklch(0.22 0 0);
-  --flow-b: oklch(0.2 0 0);
-  --flow-c: oklch(0.24 0 0);
-  --flow-d: oklch(0.14 0 0);
   --wait-fg: var(--warning);
 }
 
@@ -245,10 +237,7 @@ body,
 
 body {
   margin: 0;
-  background:
-    radial-gradient(980px 560px at 8% 12%, color-mix(in srgb, var(--flow-c) 80%, transparent), transparent 62%),
-    radial-gradient(820px 520px at 92% 88%, color-mix(in srgb, var(--flow-b) 70%, transparent), transparent 64%),
-    linear-gradient(165deg, var(--flow-d), var(--bg) 42%, var(--soft-bg) 100%);
+  background: var(--bg);
   color: var(--soft-text);
 }
 
@@ -265,45 +254,6 @@ body {
   min-height: 0;
   display: flex;
   flex-direction: column;
-}
-
-.flow-field {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.flow-svg {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
-.flow-ribbon {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: flow-drift 16s ease-in-out infinite alternate;
-}
-
-.flow-ribbon-b {
-  animation-duration: 22s;
-  animation-delay: -6s;
-}
-
-.flow-ribbon-c {
-  animation-duration: 19s;
-  animation-delay: -3s;
-}
-
-@keyframes flow-drift {
-  from {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  to {
-    transform: translate3d(-2.5%, 2%, 0) scale(1.03);
-  }
 }
 
 .surface {
@@ -406,8 +356,7 @@ body {
   .button,
   .btn,
   .nav-btn,
-  .btn-ghost,
-  .flow-ribbon {
+  .btn-ghost {
     transition: none;
     animation: none;
   }
@@ -1570,10 +1519,12 @@ textarea {
   margin: 0;
 }
 
+/* The API sends no image dimensions, so a fixed frame reserves the space. */
 .research-figure {
   display: block;
-  max-width: 100%;
-  height: auto;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
   margin: var(--space-1) 0 var(--space-1);
   background: var(--paper);
 }
@@ -1824,12 +1775,12 @@ textarea {
 }
 
 .board-paper-chip {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
   max-width: 100%;
   margin: 0 0 var(--space-1);
   padding: 1px var(--space-2);
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
   font: inherit;
   font-size: var(--text-xs);
@@ -1838,6 +1789,16 @@ textarea {
   border: 1px solid var(--accent);
   border-radius: var(--radius-full);
   cursor: pointer;
+}
+
+.board-paper-chip svg {
+  flex: none;
+}
+
+.board-paper-chip span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .research-ask {
