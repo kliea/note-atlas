@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { clearFileAsks, fetchFileAsks, fetchFilesModels, streamFilesAsk } from "../api";
+import { MiddleTruncate, middleTruncate } from "../components/MiddleTruncate";
 import type { FileAsk, FileFolder, FilesSettings, ModelList, RetrievedChunk } from "./types";
 
 type Scope = "folder" | "all";
@@ -28,8 +29,9 @@ type Current = {
   error: string | null;
 };
 
-function sourceLabel(chunk: RetrievedChunk): string {
-  return `${chunk.filename} · p.${chunk.page_start}`;
+function sourceLabel(chunk: RetrievedChunk, shorten = false): string {
+  const name = shorten ? middleTruncate(chunk.filename) : chunk.filename;
+  return `${name} · p.${chunk.page_start}`;
 }
 
 function ChunkList({ chunks, showRetriever }: { chunks: RetrievedChunk[]; showRetriever: boolean }) {
@@ -38,7 +40,7 @@ function ChunkList({ chunks, showRetriever }: { chunks: RetrievedChunk[]; showRe
       {chunks.map((chunk, index) => (
         <details key={chunk.id} className="files-source">
           <summary>
-            Chunk {index + 1} · {sourceLabel(chunk)}
+            Chunk {index + 1} · <MiddleTruncate value={chunk.filename} /> · p.{chunk.page_start}
             <span className="files-muted"> · score {chunk.score.toFixed(2)}</span>
             {showRetriever && <span className="files-badge files-retriever">{RETRIEVER_LABEL[chunk.retriever]}</span>}
           </summary>
@@ -268,8 +270,8 @@ export function FilesAsk({ folders, folder, settings }: FilesAskProps) {
               </p>
               {item.chunks.length > 0 && (
                 <details className="files-source">
-                  <summary>
-                    Sources: {Array.from(new Set(item.chunks.map(sourceLabel))).join("; ")}
+                  <summary title={Array.from(new Set(item.chunks.map((c) => sourceLabel(c)))).join("; ")}>
+                    Sources: {Array.from(new Set(item.chunks.map((c) => sourceLabel(c, true)))).join("; ")}
                   </summary>
                   <ChunkList chunks={item.chunks} showRetriever={item.chunks.some((c) => c.retriever !== "vector")} />
                 </details>

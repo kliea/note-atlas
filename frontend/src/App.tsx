@@ -20,7 +20,6 @@ import { ProgressView } from "./progress/ProgressView";
 import { LearnView } from "./learn/LearnView";
 import { GrammarView } from "./grammar/GrammarView";
 import { ReviewView } from "./review/ReviewView";
-import { FlowField } from "./components/FlowField";
 import { StatusPills } from "./components/StatusPills";
 import { ThemeToggle } from "./components/ThemeToggle";
 import { useTheme } from "./hooks/useTheme";
@@ -176,7 +175,6 @@ export default function App() {
 
   return (
     <div className="shell">
-      <FlowField />
       <div className="app-layer">
       <header className="topbar surface">
         <div>

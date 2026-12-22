@@ -60,6 +60,7 @@ import { ParentsSection } from "./ParentsSection";
 import { ResearchAskPanel } from "./ResearchAskPanel";
 import { UploadDialog } from "./UploadDialog";
 import { DeletePaperDialog } from "./DeletePaperDialog";
+import { MiddleTruncate } from "../MiddleTruncate";
 
 const POLL_MS = 1200;
 const FOLDER_KEY = "atlas.research.folder";
@@ -914,7 +915,7 @@ export function ResearchView({ colorMode, target, onOpenNote }: ResearchViewProp
             ) : detail.state === "paper" && tab === "file" ? (
               <div className="research-file-view">
                 <p className="research-muted research-file-name">
-                  {detail.original_filename ?? "Uploaded PDF"}
+                  {detail.original_filename ? <MiddleTruncate value={detail.original_filename} max={48} /> : "Uploaded PDF"}
                   <a href={studyFileUrl(detail.id)} target="_blank" rel="noreferrer">
                     Open ↗
                   </a>
@@ -1128,7 +1129,7 @@ function ExtractionFigure({
     <div className="research-field">
       <dt>{role === "framework" ? "Framework figure" : "Results figure"}</dt>
       <dd>
-        <img className="research-figure" src={studyFigureUrl(studyId, role)} alt={caption} />
+        <img className="research-figure" src={studyFigureUrl(studyId, role)} alt={caption} loading="lazy" decoding="async" />
         <span className="research-figure-caption">{caption}</span>
       </dd>
     </div>
@@ -1149,7 +1150,7 @@ function VisualList({
     <div className="research-figures">
       {items.map((item) => (
         <figure key={item.number} className="research-figure-block">
-          <img className="research-figure" src={src(studyId, item.number)} alt={item.caption} />
+          <img className="research-figure" src={src(studyId, item.number)} alt={item.caption} loading="lazy" decoding="async" />
           <figcaption className="research-figure-caption">{item.caption}</figcaption>
         </figure>
       ))}
