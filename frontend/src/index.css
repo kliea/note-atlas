@@ -94,9 +94,12 @@ html[data-theme="light"] {
   --hover: color-mix(in oklab, var(--accent) 8%, var(--surface));
   --selected: color-mix(in oklab, var(--accent) 14%, var(--surface));
 
-  /* Legacy aliases (neumorphic shadow pair goes in Phase 2). */
-  --soft-shadow: oklch(0.86 0 0);
-  --soft-light: oklch(1 0 0);
+  /* Shadows support elevation in light mode only. */
+  --shadow-sm: 0 1px 2px oklch(0 0 0 / 0.06);
+  --shadow-md: 0 1px 3px oklch(0 0 0 / 0.08), 0 4px 12px oklch(0 0 0 / 0.06);
+  --shadow-lg: 0 4px 8px oklch(0 0 0 / 0.06), 0 12px 32px oklch(0 0 0 / 0.12);
+
+  /* Legacy aliases. */
   --flow-a: oklch(0.94 0 0);
   --flow-b: oklch(0.96 0 0);
   --flow-c: oklch(0.99 0 0);
@@ -138,9 +141,12 @@ html[data-theme="dark"] {
   --series-7: oklch(0.74 0.13 85);
   --series-8: oklch(0.74 0.13 27);
 
-  /* Legacy aliases (neumorphic shadow pair goes in Phase 2). */
-  --soft-shadow: oklch(0.11 0 0);
-  --soft-light: oklch(0.25 0 0);
+  /* Shadows barely show on dark grounds; elevation comes from lightness. */
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: 0 12px 32px oklch(0 0 0 / 0.4);
+
+  /* Legacy aliases. */
   --flow-a: oklch(0.22 0 0);
   --flow-b: oklch(0.2 0 0);
   --flow-c: oklch(0.24 0 0);
@@ -181,8 +187,8 @@ html[data-theme="dark"] {
 }
 
 :focus-visible {
-  outline: 3px solid var(--soft-blue);
-  outline-offset: 3px;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -266,17 +272,27 @@ body {
 }
 
 .surface {
-  padding: 1.5rem;
-  border-radius: 1rem;
-  background: var(--soft-bg);
-  box-shadow: -6px -6px 15px var(--soft-light), 6px 6px 15px var(--soft-shadow);
+  padding: var(--space-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Floating layers sit above cards: lighter in dark mode, shadowed in light. */
+.research-modal.surface,
+.board-ask.surface,
+.board-shortcuts.surface,
+.pomodoro.surface {
+  background: var(--raised);
+  box-shadow: var(--shadow-lg);
 }
 
 .well {
-  padding: 1.5rem;
-  border-radius: 1rem;
-  background: var(--soft-bg);
-  box-shadow: inset -4px -4px 10px var(--soft-light), inset 4px 4px 10px var(--soft-shadow);
+  padding: var(--space-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--bg);
 }
 
 .muted {
@@ -294,8 +310,7 @@ body {
 .meter {
   height: 0.5rem;
   border-radius: 9999px;
-  background: linear-gradient(90deg, var(--soft-green) var(--value, 60%), transparent 0);
-  box-shadow: inset 2px 2px 4px var(--soft-shadow), inset -2px -2px 4px var(--soft-light);
+  background: linear-gradient(90deg, var(--success) var(--value, 60%), var(--border) 0);
 }
 
 .button,
@@ -303,51 +318,53 @@ body {
 .nav-btn,
 .btn-ghost {
   border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--soft-bg);
-  color: var(--soft-blue);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--accent);
   font-weight: 600;
-  box-shadow: -4px -4px 10px var(--soft-light), 4px 4px 10px var(--soft-shadow);
-  transition: box-shadow 250ms ease, transform 250ms ease;
+  transition: transform var(--duration-fast) var(--ease-out);
 }
 
 .button {
-  padding: 0.75rem 1.5rem;
+  padding: var(--space-3) var(--space-6);
 }
 
 .button:hover,
 .btn:hover,
 .nav-btn:hover,
 .btn-ghost:hover {
-  box-shadow: -6px -6px 14px var(--soft-light), 6px 6px 14px var(--soft-shadow);
-  transform: translateY(-1px);
+  background: var(--hover);
 }
 
 .button:active,
 .btn:active,
 .nav-btn:active,
 .btn-ghost:active {
-  box-shadow: inset -3px -3px 8px var(--soft-light), inset 3px 3px 8px var(--soft-shadow);
-  transform: none;
-}
-
-.button:focus-visible,
-.btn:focus-visible,
-.nav-btn:focus-visible,
-.btn-ghost:focus-visible {
-  outline: 3px solid var(--soft-blue);
-  outline-offset: 3px;
+  transform: scale(0.97);
 }
 
 .button:disabled,
 .btn:disabled,
 .nav-btn:disabled,
 .btn-ghost:disabled {
-  color: var(--soft-muted);
+  border-color: var(--border);
+  background: var(--bg);
+  color: var(--muted);
   opacity: 1;
-  box-shadow: inset -2px -2px 6px var(--soft-light), inset 2px 2px 6px var(--soft-shadow);
   transform: none;
   cursor: default;
+}
+
+/* Touch: every control gets at least a 40x40 hit area. */
+@media (pointer: coarse) {
+  .button,
+  .btn,
+  .nav-btn,
+  .btn-ghost,
+  input:not([type="checkbox"]):not([type="radio"]),
+  select {
+    min-height: 40px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -358,6 +375,13 @@ body {
   .flow-ribbon {
     transition: none;
     animation: none;
+  }
+
+  .button:active,
+  .btn:active,
+  .nav-btn:active,
+  .btn-ghost:active {
+    transform: none;
   }
 }
 
@@ -372,7 +396,7 @@ body {
 }
 
 .nav-btn {
-  padding: 0.35rem 0.8rem;
+  padding: var(--space-2) var(--space-3);
   font: inherit;
   cursor: pointer;
 }
@@ -414,12 +438,12 @@ h2 {
 
 .pill {
   display: inline-block;
-  padding: 0.3rem 0.7rem;
-  border-radius: 999px;
-  font-size: 0.8rem;
-  background: var(--soft-bg);
-  color: var(--soft-text);
-  box-shadow: -3px -3px 8px var(--soft-light), 3px 3px 8px var(--soft-shadow);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  font-size: var(--text-xs);
+  background: var(--surface);
+  color: var(--text);
 }
 
 .pill-loading {
@@ -427,32 +451,34 @@ h2 {
 }
 
 .pill-ok {
-  color: var(--soft-green-text);
-  box-shadow:
-    -3px -3px 8px var(--soft-light),
-    3px 3px 8px var(--soft-shadow),
-    inset 0 0 0 1.5px var(--soft-green);
+  border-color: var(--success);
+  background: var(--success-bg);
+  color: var(--success);
 }
 
 .pill-error {
-  color: var(--soft-orange-text);
-  box-shadow:
-    -3px -3px 8px var(--soft-light),
-    3px 3px 8px var(--soft-shadow),
-    inset 0 0 0 1.5px var(--soft-orange);
+  border-color: var(--warning);
+  background: var(--warning-bg);
+  color: var(--warning);
 }
 
 input:not([type="checkbox"]):not([type="radio"]),
 textarea,
 select {
-  background: var(--soft-bg);
-  color: var(--soft-text);
+  background: var(--input-bg);
+  color: var(--text);
   border: 1px solid var(--border-strong);
-  border-radius: 12px;
-  padding: 0.5rem 0.6rem;
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
   font: inherit;
-  box-shadow: inset -3px -3px 8px var(--soft-light), inset 3px 3px 8px var(--soft-shadow);
-  transition: box-shadow 250ms ease;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):disabled,
+textarea:disabled,
+select:disabled {
+  border-color: var(--border);
+  background: var(--bg);
+  color: var(--muted);
 }
 
 input:not([type="checkbox"]):not([type="radio"]),
@@ -473,15 +499,22 @@ textarea {
 
 .btn {
   align-self: flex-start;
-  padding: 0.5rem 1rem;
+  padding: var(--space-2) var(--space-4);
   font: inherit;
   cursor: pointer;
 }
 
 .btn-ghost {
-  padding: 0.25rem 0.6rem;
-  font-size: 0.8rem;
-  color: var(--soft-text);
+  padding: var(--space-1) var(--space-3);
+  border-color: transparent;
+  background: transparent;
+  font-size: var(--text-xs);
+  color: var(--text);
+}
+
+.btn-ghost:disabled {
+  border-color: transparent;
+  background: transparent;
 }
 
 .form-error {
@@ -771,21 +804,17 @@ textarea {
 
 .map-node {
   width: 100%;
-  border: 1px solid color-mix(in srgb, var(--soft-light) 80%, transparent);
+  border: 1px solid var(--border);
   padding: 0.55rem 0.7rem 0.65rem;
   color: var(--soft-text);
 }
 
 .map-node-note {
   width: 240px;
-  border-color: transparent;
 }
 
 .map-node-note.selected {
-  box-shadow:
-    -6px -6px 15px var(--soft-light),
-    6px 6px 15px var(--soft-shadow),
-    0 0 0 2px var(--soft-blue);
+  box-shadow: var(--shadow-md), 0 0 0 2px var(--accent);
 }
 
 .map-node-kicker {
@@ -969,10 +998,17 @@ textarea {
   height: 14px;
   padding: 0;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--panel);
   pointer-events: all;
   cursor: pointer;
+}
+
+/* Keep the 14px dot, but give it a 40x40 hit area. */
+.board-string-cut::before {
+  content: "";
+  position: absolute;
+  inset: -13px;
 }
 
 .board-string-cut:hover,
@@ -1012,12 +1048,12 @@ textarea {
 .react-flow__controls {
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 12px;
-  box-shadow: -4px -4px 10px var(--soft-light), 4px 4px 10px var(--soft-shadow);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
 }
 
 .react-flow__controls-button {
-  background: var(--soft-bg);
+  background: var(--surface);
   border-bottom-color: var(--border);
   fill: var(--soft-text);
 }
@@ -1048,18 +1084,26 @@ textarea {
   white-space: nowrap;
 }
 
+/* Segmented tabs: no gap between items, so the hover area has no dead zones. */
 .workspace-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem;
+}
+
+.workspace-tabs .nav-btn {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+.workspace-tabs .nav-btn:hover {
+  background: var(--hover);
+  color: var(--text);
 }
 
 .workspace-tabs .nav-btn[aria-selected="true"] {
-  color: var(--soft-blue);
-  background: var(--soft-bg);
-  font-weight: 600;
-  box-shadow: inset -3px -3px 8px var(--soft-light), inset 3px 3px 8px var(--soft-shadow);
-  transform: none;
+  background: var(--accent-subtle);
+  color: var(--accent-subtle-fg);
 }
 
 .research {
@@ -1179,11 +1223,6 @@ textarea {
   border-bottom-color: var(--soft-blue);
   box-shadow: none;
   transform: none;
-}
-
-.research-chip:focus-visible {
-  outline: 3px solid var(--soft-blue);
-  outline-offset: 3px;
 }
 
 .research-table {
@@ -1311,30 +1350,26 @@ textarea {
   flex-wrap: wrap;
   margin: 0.8rem 0;
   padding: 0.7rem 0.9rem;
-  border: 0;
-  border-radius: 1rem;
-  background: var(--soft-bg);
-  color: var(--soft-muted);
-  box-shadow: inset -4px -4px 10px var(--soft-light), inset 4px 4px 10px var(--soft-shadow);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--bg);
+  color: var(--muted);
 }
 
 .research-callout-error {
-  color: var(--soft-text);
-  box-shadow:
-    inset -4px -4px 10px var(--soft-light),
-    inset 4px 4px 10px var(--soft-shadow),
-    inset 0 0 0 1.5px var(--soft-danger);
+  border-color: var(--danger);
+  background: var(--danger-bg);
+  color: var(--text);
 }
 
 .research-empty {
   margin-top: 1rem;
   padding: 1.5rem 1rem;
-  border: 0;
-  border-radius: 1rem;
-  background: var(--soft-bg);
-  color: var(--soft-muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--bg);
+  color: var(--muted);
   text-align: center;
-  box-shadow: inset -4px -4px 10px var(--soft-light), inset 4px 4px 10px var(--soft-shadow);
 }
 
 .research-error {
@@ -1606,11 +1641,9 @@ textarea {
 }
 
 .research-callout-question {
-  color: var(--soft-text);
-  box-shadow:
-    inset -4px -4px 10px var(--soft-light),
-    inset 4px 4px 10px var(--soft-shadow),
-    inset 0 0 0 1.5px var(--soft-blue);
+  border-color: var(--accent);
+  background: var(--accent-subtle);
+  color: var(--text);
 }
 
 .research-parents {
@@ -1657,10 +1690,9 @@ textarea {
 
 .research-lineage-canvas {
   height: min(62vh, 560px);
-  border: 0;
-  border-radius: 1rem;
-  background: color-mix(in srgb, var(--soft-bg) 72%, var(--flow-b));
-  box-shadow: inset -4px -4px 10px var(--soft-light), inset 4px 4px 10px var(--soft-shadow);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--bg);
   overflow: hidden;
 }
 
@@ -1672,7 +1704,7 @@ textarea {
 .research-node {
   width: 240px;
   padding: 0.5rem 0.65rem;
-  border: 1px solid transparent;
+  border: 1px solid var(--border);
   font-size: 12px;
   color: var(--soft-text);
 }
@@ -1687,10 +1719,7 @@ textarea {
 }
 
 .research-node.focus {
-  box-shadow:
-    -6px -6px 15px var(--soft-light),
-    6px 6px 15px var(--soft-shadow),
-    0 0 0 2px var(--soft-blue);
+  box-shadow: var(--shadow-md), 0 0 0 2px var(--accent);
 }
 
 .research-node-role {
