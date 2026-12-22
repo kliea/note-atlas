@@ -148,10 +148,10 @@ export function BoardNoteNode({ id, data, selected }: NodeProps<BoardNoteNode>) 
       <h3>{first || data.title || "Untitled"}</h3>
       {rest.length > 0 ? (
         <p className="board-note-preview">
-          {rest.join(" ").slice(0, data.source === "ask" ? 480 : 140)}
+          {clip(rest.join(" "), data.source === "ask" ? 480 : 140)}
         </p>
       ) : data.source === "ask" && data.rawText && data.rawText !== first ? (
-        <p className="board-note-preview">{data.rawText.slice(0, 480)}</p>
+        <p className="board-note-preview">{clip(data.rawText, 480)}</p>
       ) : data.source === "ask" ? null : (
         <p className="map-node-source">{data.source || "no source"}</p>
       )}
@@ -178,6 +178,14 @@ export function BoardNoteNode({ id, data, selected }: NodeProps<BoardNoteNode>) 
       ) : null}
     </article>
   );
+}
+
+/* Cut previews at a word boundary and mark the cut. */
+function clip(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
+  const space = cut.lastIndexOf(" ");
+  return (space > max * 0.6 ? cut.slice(0, space) : cut).trimEnd() + "…";
 }
 
 function uniqueTags(topics: Topic[]): string[] {

@@ -572,10 +572,11 @@ textarea {
   pointer-events: none;
 }
 
+/* Top-right, so it doesn't sit under the focus timer's default corner. */
 .board-pad {
   position: absolute;
+  top: var(--space-3);
   right: var(--space-3);
-  bottom: var(--space-3);
   z-index: 5;
   width: 116px;
   min-height: 72px;
@@ -688,22 +689,16 @@ textarea {
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
-  background: linear-gradient(
-    105deg,
-    transparent 15%,
-    color-mix(in srgb, var(--accent) 22%, transparent) 50%,
-    transparent 85%
-  );
-  background-size: 220% 100%;
-  animation: board-think 1.8s ease-in-out infinite;
+  background: color-mix(in oklab, var(--accent) 12%, transparent);
+  animation: board-think 1.6s var(--ease-in-out) infinite alternate;
 }
 
 @keyframes board-think {
   from {
-    background-position: 120% 0;
+    opacity: 0.25;
   }
   to {
-    background-position: -120% 0;
+    opacity: 1;
   }
 }
 
@@ -722,6 +717,7 @@ textarea {
 }
 
 .board-note-point-text {
+  display: block;
   font-size: var(--text-xs);
   color: var(--muted);
   line-height: var(--leading-snug);
@@ -1179,36 +1175,52 @@ textarea {
   color: var(--muted);
 }
 
+/* Padding instead of gaps, so moving between tabs never leaves a dead zone.
+   The negative margin keeps the first label on the panel's left edge. */
 .research-chips {
-  margin: var(--space-2) 0;
+  gap: 0;
+  margin: var(--space-1) calc(-1 * var(--space-3));
 }
 
 .research-chip {
-  padding: var(--space-1) 0;
-  margin-right: var(--space-4);
+  position: relative;
+  padding: var(--space-2) var(--space-3);
   border: 0;
-  border-bottom: 2px solid transparent;
   border-radius: 0;
   background: none;
-  color: var(--soft-muted);
+  color: var(--muted);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
   box-shadow: none;
 }
 
+.research-chip::after {
+  content: "";
+  position: absolute;
+  right: var(--space-3);
+  bottom: 0;
+  left: var(--space-3);
+  height: 2px;
+  background: transparent;
+}
+
 .research-chip:hover {
-  color: var(--soft-text);
+  color: var(--text);
+  background: none;
   transform: none;
   box-shadow: none;
 }
 
 .research-chip.on {
-  color: var(--soft-blue);
+  color: var(--accent);
   background: none;
-  border-bottom-color: var(--soft-blue);
   box-shadow: none;
   transform: none;
+}
+
+.research-chip.on::after {
+  background: var(--accent);
 }
 
 .research-table {
