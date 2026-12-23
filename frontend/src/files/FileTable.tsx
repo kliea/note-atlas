@@ -1,4 +1,4 @@
-import { ThemeIcon } from "../components/Appearance";
+import { ThemeIcon } from "../components/ThemeIcon";
 import { Fragment, useState } from "react";
 import { MiddleTruncate } from "../components/MiddleTruncate";
 import { ChunkPreviewPanel } from "./ChunkPreviewPanel";

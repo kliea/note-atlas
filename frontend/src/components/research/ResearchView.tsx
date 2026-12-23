@@ -1,4 +1,4 @@
-import { ThemeIcon } from "../Appearance";
+import { ThemeIcon } from "../ThemeIcon";
 import { useActivePaper } from "../../focus/ActivePaper";
 import { PaperTools } from "../PaperTools";
 import { useCallback, useEffect, useMemo, useState, type DragEvent, type FormEvent, type ReactNode } from "react";

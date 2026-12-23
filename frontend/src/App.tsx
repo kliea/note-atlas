@@ -1,3 +1,4 @@
+import { workspaces, WORKSPACE_LABELS, type Workspace } from "./workspace";
 import { useEffect, useState } from "react";
 import {
   createBoard,
@@ -21,21 +22,11 @@ import { LearnView } from "./learn/LearnView";
 import { GrammarView } from "./grammar/GrammarView";
 import { ReviewView } from "./review/ReviewView";
 import { StatusPills } from "./components/StatusPills";
-import { Appearance, FileIconTheme, ThemeIcon } from "./components/Appearance";
+import { Appearance } from "./components/Appearance";
+import { IconThemeContext, WorkspaceIcon } from "./components/ThemeIcon";
 import { useTheme } from "./hooks/useTheme";
 import type { Board, PillState } from "./types";
 
-type Workspace = "board" | "research" | "files" | "review" | "grammar" | "learn" | "progress";
-
-const WORKSPACE_LABELS: Record<Workspace, string> = {
-  board: "Canvas",
-  research: "Research",
-  files: "Files",
-  review: "Review",
-  grammar: "Grammar",
-  learn: "Learn",
-  progress: "Progress",
-};
 
 // ?board=<slug> names the Board; without it, open the one used last.
 function pickBoard(boards: Board[]): Board | null {
@@ -177,6 +168,7 @@ export default function App() {
   return (
     <div className="shell">
       <div className="app-layer">
+      <IconThemeContext.Provider value={theme.icon.value}>
       <header className="topbar surface">
         <div>
           <h1>Note Atlas</h1>
@@ -194,7 +186,7 @@ export default function App() {
             />
           ) : null}
           <div className="workspace-tabs" role="tablist" aria-label="Workspace">
-            {(["board", "research", "files", "review", "grammar", "learn", "progress"] as const).map((name) => (
+            {workspaces.map((name) => (
               <button
                 key={name}
                 type="button"
@@ -203,16 +195,15 @@ export default function App() {
                 aria-selected={workspace === name}
                 onClick={() => switchWorkspace(name)}
               >
-                <ThemeIcon name={name} theme={theme.product.value} />
+                <WorkspaceIcon name={name} choice={theme.overrides[name].value} />
                 {WORKSPACE_LABELS[name]}
               </button>
             ))}
           </div>
-          <Appearance {...theme} />
+          <Appearance {...theme} workspace={workspace} />
           <StatusPills backend={backend} model={model} modelName={modelName} />
         </div>
       </header>
-      <FileIconTheme.Provider value={theme.file.value}>
       <PaperContext.Provider value={setPaper}>
       {workspace === "progress" ? (
         <ProgressView />
@@ -235,7 +226,7 @@ export default function App() {
         />
       ) : null}
       </PaperContext.Provider>
-      </FileIconTheme.Provider>
+      </IconThemeContext.Provider>
       </div>
       <Pomodoro paper={paper} workspace={workspace} />
     </div>

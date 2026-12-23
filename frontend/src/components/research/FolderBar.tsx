@@ -1,4 +1,4 @@
-import { ThemeIcon } from "../Appearance";
+import { ThemeIcon } from "../ThemeIcon";
 import { useState, type FormEvent } from "react";
 import type { ResearchFolder } from "../../types";
 
