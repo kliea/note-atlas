@@ -21,7 +21,7 @@ import { LearnView } from "./learn/LearnView";
 import { GrammarView } from "./grammar/GrammarView";
 import { ReviewView } from "./review/ReviewView";
 import { StatusPills } from "./components/StatusPills";
-import { ThemeToggle } from "./components/ThemeToggle";
+import { Appearance, FileIconTheme, ThemeIcon } from "./components/Appearance";
 import { useTheme } from "./hooks/useTheme";
 import type { Board, PillState } from "./types";
 
@@ -58,7 +58,8 @@ function readWorkspace(): Workspace {
 }
 
 export default function App() {
-  const { pref, resolved, cycle } = useTheme();
+  const theme = useTheme();
+  const { resolved } = theme;
   const [backend, setBackend] = useState<PillState>("loading");
   const [model, setModel] = useState<PillState>("loading");
   const [modelName, setModelName] = useState<string | null>(null);
@@ -202,14 +203,16 @@ export default function App() {
                 aria-selected={workspace === name}
                 onClick={() => switchWorkspace(name)}
               >
+                <ThemeIcon name={name} theme={theme.product.value} />
                 {WORKSPACE_LABELS[name]}
               </button>
             ))}
           </div>
-          <ThemeToggle pref={pref} onCycle={cycle} />
+          <Appearance {...theme} />
           <StatusPills backend={backend} model={model} modelName={modelName} />
         </div>
       </header>
+      <FileIconTheme.Provider value={theme.file.value}>
       <PaperContext.Provider value={setPaper}>
       {workspace === "progress" ? (
         <ProgressView />
@@ -232,6 +235,7 @@ export default function App() {
         />
       ) : null}
       </PaperContext.Provider>
+      </FileIconTheme.Provider>
       </div>
       <Pomodoro paper={paper} workspace={workspace} />
     </div>
