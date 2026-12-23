@@ -5,7 +5,7 @@
 }
 
 .appearance {
-  width: min(30rem, calc(100% - var(--space-8)));
+  width: min(35rem, calc(100% - var(--space-8)));
   box-sizing: border-box;
   padding: var(--space-6);
   color: var(--text);
@@ -41,7 +41,7 @@
 
 .theme-options {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-2);
 }
 
@@ -81,7 +81,63 @@
   text-align: right;
 }
 
-@media (max-width: 480px) {
-  .theme-options { grid-template-columns: 1fr; }
-  .theme-options label { justify-content: start; padding-inline: var(--space-3); }
+.palette-swatch {
+  width: var(--space-4);
+  height: var(--space-4);
+  margin-inline-end: var(--space-2);
+  border-radius: var(--radius-full);
+  background: linear-gradient(135deg,
+    oklch(0.78 0.11 var(--palette-hue)) 50%,
+    oklch(0.5 0.15 var(--palette-hue)) 50%);
+}
+
+@media (max-width: 540px) {
+  .appearance { padding: var(--space-4); }
+  .theme-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .theme-options label { justify-content: start; padding-inline: var(--space-2); }
+}
+
+@media (max-width: 400px) {
+  .theme-options label { flex-wrap: wrap; justify-content: center; padding: var(--space-2); }
+  .theme-options .theme-icon + .theme-icon { display: none; }
+}
+
+.workspace-icons {
+  margin-top: var(--space-4);
+}
+
+.workspace-icons summary {
+  cursor: pointer;
+  font-weight: 600;
+  line-height: var(--space-10);
+}
+
+.workspace-icons > label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.workspace-icons select {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--space-10);
+  padding-inline: var(--space-2);
+  background: var(--input-bg);
+  color: var(--text);
+  font: inherit;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+}
+
+.workspace-icons p {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.workspace-icons .theme-options label {
+  flex-wrap: wrap;
 }

@@ -1,4 +1,4 @@
-import { ThemeIcon } from "../components/Appearance";
+import { ThemeIcon } from "../components/ThemeIcon";
 import { useState, type FormEvent } from "react";
 import type { FileFolder } from "./types";
 

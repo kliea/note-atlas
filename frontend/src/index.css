@@ -1,20 +1,31 @@
 /*
  * Design tokens. See "Frontend design rules" in AGENTS.md.
- * Neutral surfaces (chroma 0) + one accent hue (262). Every text/ground pair
+ * Neutral surfaces and one selectable accent hue (Atlas by default). Every text/ground pair
  * is >= 4.5:1 and --border-strong is >= 3:1 in both themes.
  * Components use the semantic tokens; the --soft-* and other legacy names
  * below are aliases kept until the Phase 2-5 sweeps remove them.
  */
+[data-palette="forest"] { --palette-hue: 150; --palette-chroma: 0.13; }
+[data-palette="lagoon"] { --palette-hue: 210; --palette-chroma: 0.09; }
+[data-palette="violet"] { --palette-hue: 300; }
+[data-palette="rose"] { --palette-hue: 355; }
+[data-palette="amber"] { --palette-hue: 65; --palette-chroma: 0.11; }
+
+:root:not([data-palette]),
+[data-palette="atlas"] {
+  --palette-hue: 262;
+}
+
 :root {
   /* Accent: one hue, only L and C change. */
-  --accent-50: oklch(0.97 0.012 262);
-  --accent-100: oklch(0.93 0.03 262);
-  --accent-300: oklch(0.8 0.1 262);
-  --accent-400: oklch(0.72 0.13 262);
-  --accent-500: oklch(0.6 0.17 262);
-  --accent-600: oklch(0.53 0.19 262);
-  --accent-700: oklch(0.46 0.17 262);
-  --accent-900: oklch(0.3 0.06 262);
+  --accent-50: oklch(0.97 0.012 var(--palette-hue));
+  --accent-100: oklch(0.93 0.03 var(--palette-hue));
+  --accent-300: oklch(0.8 0.1 var(--palette-hue));
+  --accent-400: oklch(0.72 0.13 var(--palette-hue));
+  --accent-500: oklch(0.6 0.17 var(--palette-hue));
+  --accent-600: oklch(0.53 var(--palette-chroma, 0.19) var(--palette-hue));
+  --accent-700: oklch(0.46 0.17 var(--palette-hue));
+  --accent-900: oklch(0.3 0.06 var(--palette-hue));
 
   /* Categorical series for charts and source highlights (not UI accents). */
   --series-1: oklch(0.58 0.15 262);
@@ -145,6 +156,18 @@ html[data-theme="dark"] {
 
   /* Legacy aliases. */
   --wait-fg: var(--warning);
+}
+
+html[data-palette]:not([data-palette="atlas"])[data-theme="light"] {
+  --bg: oklch(0.975 0.012 var(--palette-hue));
+  --border: oklch(0.89 0.018 var(--palette-hue));
+}
+
+html[data-palette]:not([data-palette="atlas"])[data-theme="dark"] {
+  --bg: oklch(0.16 0.018 var(--palette-hue));
+  --surface: oklch(0.2 0.018 var(--palette-hue));
+  --raised: oklch(0.25 0.02 var(--palette-hue));
+  --border: oklch(0.3 0.024 var(--palette-hue));
 }
 
 /* Legacy aliases shared by both themes; replace with the semantic names. */
