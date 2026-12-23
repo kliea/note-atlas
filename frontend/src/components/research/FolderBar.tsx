@@ -1,3 +1,4 @@
+import { ThemeIcon } from "../Appearance";
 import { useState, type FormEvent } from "react";
 import type { ResearchFolder } from "../../types";
 
@@ -56,7 +57,7 @@ export function FolderBar({ folders, selectedId, onSelect, onCreate, onRename, o
             aria-pressed={folder.id === selectedId}
             onClick={() => onSelect(folder.id)}
           >
-            {folder.name}
+            <ThemeIcon name="folder" />{folder.name}
             <span className="research-folder-count">{folder.study_count}</span>
           </button>
         ))}
