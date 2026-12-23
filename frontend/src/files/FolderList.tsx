@@ -1,3 +1,4 @@
+import { ThemeIcon } from "../components/Appearance";
 import { useState, type FormEvent } from "react";
 import type { FileFolder } from "./types";
 
@@ -72,7 +73,7 @@ export function FolderList({ folders, selectedId, onSelect, onCreate, onRename, 
               ) : (
                 <>
                   <button type="button" className="files-folder-name" onClick={() => onSelect(folder.id)}>
-                    {folder.name}
+                    <ThemeIcon name="folder" />{folder.name}
                     <span className="files-muted"> · {folder.document_count}</span>
                   </button>
                   <span className="files-folder-actions">

@@ -1,74 +1,50 @@
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 
-export type ThemePref = "system" | "light" | "dark";
-export type ResolvedTheme = "light" | "dark";
+export const colors = ["system", "light", "dark"] as const;
+export const icons = ["none", "outline", "duotone"] as const;
+export type ThemePref = typeof colors[number];
+export type IconTheme = typeof icons[number];
+export type ResolvedTheme = Exclude<ThemePref, "system">;
 
-const STORAGE_KEY = "note-atlas-theme";
-
-function readPref(): ThemePref {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored === "light" || stored === "dark" || stored === "system") {
-      return stored;
-    }
-  } catch {
-    // Private mode can block localStorage.
-  }
-  return "system";
-}
-
-function systemTheme(): ResolvedTheme {
-  if (typeof window === "undefined" || !window.matchMedia) {
-    return "dark";
-  }
-  return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
-}
-
-function resolve(pref: ThemePref): ResolvedTheme {
-  return pref === "system" ? systemTheme() : pref;
-}
-
-function applyTheme(resolved: ResolvedTheme): void {
-  document.documentElement.dataset.theme = resolved;
-  document.documentElement.style.colorScheme = resolved;
-}
-
-export function useTheme(): {
-  pref: ThemePref;
-  resolved: ResolvedTheme;
-  cycle: () => void;
-} {
-  const [pref, setPref] = useState<ThemePref>(readPref);
-  const [resolved, setResolved] = useState<ResolvedTheme>(() => resolve(readPref()));
-
-  useEffect(() => {
-    function sync(): void {
-      const next = resolve(pref);
-      setResolved(next);
-      applyTheme(next);
-    }
-    sync();
+function usePreference<T extends string>(key: string, options: readonly T[]) {
+  const [value, setValue] = useState<T>(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, pref);
+      const saved = localStorage.getItem(key);
+      return options.find(option => option === saved) ?? options[0];
     } catch {
-      // Ignore quota / private-mode failures.
+      return options[0];
     }
-    const media = window.matchMedia("(prefers-color-scheme: light)");
-    media.addEventListener("change", sync);
-    return () => media.removeEventListener("change", sync);
-  }, [pref]);
+  });
 
-  function cycle(): void {
-    setPref((current) => {
-      if (current === "system") {
-        return "light";
-      }
-      if (current === "light") {
-        return "dark";
-      }
-      return "system";
-    });
+  function select(next: T) {
+    setValue(next);
+    try {
+      localStorage.setItem(key, next);
+    } catch {
+      // Keep the selection for this session when storage is blocked.
+    }
   }
+  return { value, select };
+}
 
-  return { pref, resolved, cycle };
+export function useTheme() {
+  const color = usePreference("note-atlas-theme", colors);
+  const file = usePreference("note-atlas-file-icons", icons);
+  const product = usePreference("note-atlas-product-icons", icons);
+  const [media] = useState(() => window.matchMedia?.("(prefers-color-scheme: light)"));
+  const [light, setLight] = useState(() => media?.matches);
+
+  useLayoutEffect(() => {
+    const sync = () => setLight(media?.matches);
+    media?.addEventListener("change", sync);
+    return () => media?.removeEventListener("change", sync);
+  }, [media]);
+
+  const resolved: ResolvedTheme = color.value === "system" ? (light ? "light" : "dark") : color.value;
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = resolved;
+    document.documentElement.style.colorScheme = resolved;
+  }, [resolved]);
+
+  return { color, file, product, resolved };
 }

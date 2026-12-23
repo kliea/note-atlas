@@ -1,3 +1,4 @@
+import { ThemeIcon } from "../Appearance";
 import { useActivePaper } from "../../focus/ActivePaper";
 import { PaperTools } from "../PaperTools";
 import { useCallback, useEffect, useMemo, useState, type DragEvent, type FormEvent, type ReactNode } from "react";
@@ -786,7 +787,7 @@ export function ResearchView({ colorMode, target, onOpenNote }: ResearchViewProp
                     )}
                   </td>
                   <td>
-                    {study.title} {filter === "all" && <StateBadge state={study.state} />}
+                    <ThemeIcon name="document" />{study.title} {filter === "all" && <StateBadge state={study.state} />}
                   </td>
                   <td>{study.year ?? "—"}</td>
                   <td>{study.state === "paper" ? study.reference_count : "—"}</td>
